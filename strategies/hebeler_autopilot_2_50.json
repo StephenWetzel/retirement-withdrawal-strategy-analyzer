@@ -1,0 +1,23 @@
+{
+  "description": "Hebeler Autopilot 2 with 50% previous year weighting",
+  "years": [
+    {
+      "strategy": "hebeler_autopilot_2",
+      "first_year_withdrawal_percent": 3,
+      "prior_year_percent": 50,
+      "min_withdrawal": 60000,
+      "max_withdrawal": 150000,
+      "additional_income": 0,
+      "additional_spend": 0
+    },
+    {
+      "strategy": "same",
+      "first_year_withdrawal_percent": "same",
+      "prior_year_percent": "same",
+      "min_withdrawal": "same",
+      "max_withdrawal": "same",
+      "additional_income": "same",
+      "additional_spend": "same"
+    }
+  ]
+}
