@@ -3,5 +3,7 @@
   "age_at_start": 40,
   "starting_wealth": 2000000,
   "simulation_pattern": "normal_with_wrap",
-  "years_to_simulate": 10
+  "years_to_simulate": 10,
+  "strategy_path": "strategies",
+  "allocation": [80, 15, 5]
 }
