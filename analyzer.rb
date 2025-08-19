@@ -93,7 +93,7 @@ class Wealth
 
   def simulate_returns(returns, cash_percentage = 1.5)
     starting_wealth = clone
-    puts "starting wealth: #{starting_wealth}"
+    # puts "starting wealth: #{starting_wealth}"
     # <CSV::Row year:2016 stock_real_return:0.0944563173735895 bonds_real_return:-0.03258893833814591 inflation_rate:0.02074622132966919>
 
     # TODO: fees
@@ -105,7 +105,7 @@ class Wealth
     stocks.cents = (stocks.cents * returns[:stock_real_return]) + stocks.cents
     bonds.cents  = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
     cash.cents   = (cash.cents * (cash_rate - returns[:inflation_rate])) + cash.cents
-    puts "ending wealth #{self}"
+    # puts "ending wealth    #{self}"
   end
 
   def rebalance(allocation)
@@ -117,6 +117,109 @@ class Wealth
     raise "Wealth changed during rebalancing (from #{starting_total_wealth_cents} to #{total_cents}" if (starting_total_wealth_cents - total_cents).abs.positive?
   end
 end
+
+class YearStrategy
+  attr_accessor :strategy, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
+
+  def self.get_arg_value(year_hash, prior_year, arg_name)
+    # TODO: Is prior_year a hash or an object?
+    return prior_year.send(arg_name) if year_hash[arg_name] == 'same' && !prior_year.nil?
+    return year_hash[arg_name] unless year_hash[arg_name].nil?
+    return prior_year.send(arg_name) unless prior_year.nil?
+
+    puts "Warning: Cannot find value for #{arg_name}"
+    return nil
+  end
+
+  def initialize(year_hash, prior_year = nil)
+    @strategy = self.class.get_arg_value(year_hash, prior_year, :strategy)
+    @additional_income = self.class.get_arg_value(year_hash, prior_year, :additional_income)
+    @additional_spend = self.class.get_arg_value(year_hash, prior_year, :additional_spend)
+    @min_withdrawal = self.class.get_arg_value(year_hash, prior_year, :min_withdrawal)
+    @max_withdrawal = self.class.get_arg_value(year_hash, prior_year, :max_withdrawal)
+  end
+
+  def withdrawal
+    # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
+    raise "Cannot call withdrawal on YearStrategy"
+  end
+end
+
+class ConstantDollar < YearStrategy
+  attr_accessor :withdrawal_amount
+
+  def initialize(year_hash, prior_year = nil)
+    super(year_hash)
+    @withdrawal_amount = self.class.get_arg_value(year_hash, prior_year, :withdrawal_amount)
+  end
+
+  def withdrawal(wealth)
+    # TODO: check it's not greater than wealth
+    return withdrawal_amount
+  end
+end
+
+class ConstantPercentage < YearStrategy
+  attr_accessor :withdrawal_percentage
+
+  def initialize(year_hash, prior_year = nil)
+    super(year_hash)
+    @withdrawal_percentage = self.class.get_arg_value(year_hash, prior_year, :withdrawal_percentage)
+  end
+end
+
+class HebelerAutopilot2 < YearStrategy
+  attr_accessor :first_year_withdrawal_percent, :prior_year_percent
+
+  def initialize(year_hash, prior_year = nil)
+    super(year_hash)
+    @first_year_withdrawal_percent = self.class.get_arg_value(year_hash, prior_year, :first_year_withdrawal_percent)
+    @prior_year_percent = self.class.get_arg_value(year_hash, prior_year, :prior_year_percent)
+  end
+end
+
+# Strategies, create child classes for specific strategies
+class Strategy
+  def self.get_strategy_class(strategy_name)
+    strategy_class_mapping = {
+      constant_dollar: ConstantDollar,
+      constant_percentage: ConstantPercentage,
+      hebeler_autopilot2: HebelerAutopilot2
+    }
+    strategy_class = strategy_class_mapping[strategy_name.to_sym]
+    # TODO: Support 'same' as a strategy_name
+    raise "Unknown strategy `#{strategy_name}`" if strategy_class.nil?
+    return strategy_class
+  end
+
+  def self.convert_years(year_hashes)
+    # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
+    year_objs = []
+    prior_year = nil
+    year_hashes.each do |year_hash|
+      year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash, prior_year)
+      puts "year_obj: #{year_obj.inspect}"
+      year_objs.append(year_obj)
+      prior_year = year_obj
+    end
+    return year_objs
+  end
+
+  attr_accessor :years, :description
+
+  def initialize(json)
+    strat = JSON.parse(json, symbolize_names: true)
+    @years = self.class.convert_years(strat[:years])
+    @description = strat[:description]
+  end
+
+  def get_year(idx)
+    # TODO: Replace 'same' values with last actual value, on file load
+    return @years.last if idx > @years.count
+    return @years[idx - 1]
+  end
+end
+
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
 OptionParser.new do |opts|
@@ -142,10 +245,14 @@ def load_strategies(load_path)
   files_to_load.each do |file_to_load|
     strategies.append(load_strategy(file_to_load))
   end
+  puts "Loaded #{strategies.count} strategies"
+  # puts "strategies: #{strategies}"
+  return strategies
 end
 
 def load_strategy(file_to_load)
-  strat = JSON.parse(File.read(file_to_load), symbolize_names: true)
+  # strat = JSON.parse(File.read(file_to_load), symbolize_names: true)
+  strat = Strategy.new(File.read(file_to_load))
   return strat
   # Find hash
   # Check hash if present, and if they mismatch, create a new file and warn
@@ -165,8 +272,9 @@ def simulate(options)
   # Look at options[:simulation_pattern] to determine what we're doing
   # Loop over years
   strategies = load_strategies(options[:strategy_path])
+  puts "strategies: #{strategies}"
   strategies.each do |strategy|
-    puts "Testing strategy #{strategy}"
+    puts "Testing strategy #{strategy.get_year(1).strategy}"
     if options[:simulation_pattern] == 'normal'
       puts "Not implemented"
     elsif options[:simulation_pattern] == 'normal_with_wrap'
@@ -189,7 +297,7 @@ def simulate_years(strategy:, options:, wrap: false, direction: :forward)
   starting_years.each_with_index do |starting_year, ii|
     simulation_number += 1
     wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
-    puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
+    # puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
     simulation_years = starting_years[ii, years]
     next if simulation_years.count < years && !wrap
     simulation_years += starting_years.first(years - simulation_years.count) if simulation_years.count < years && wrap
@@ -209,3 +317,4 @@ end
 simulate(options)
 
 puts "\n\nDone\n"
+
