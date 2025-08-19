@@ -129,7 +129,7 @@ OptionParser.new do |opts|
   opts.on('-m MAX_SIMULATIONS', '--max_simulations MAX_SIMULATIONS', Integer, 'Max number of simulations to run') { |v| options[:max_simulations] = v }
   opts.on('-s PATTERN', '--simulation_pattern PATTERN', String, 'Source of market data') { |v| options[:simulation_pattern] = v }
   opts.on('-p PATH', '--strategy_path PATH', String, 'Path to strategy files to simulate') { |v| options[:strategy_path] = v }
-  opts.on('--allocation ALLOCATION', Array, 'Portfolio allocation in the form of stocks,bonds,cash as percentages.  Example: --allocation 80,15,5') { |v| options[:allocation] = v }
+  opts.on('--allocation ALLOCATION', Array, 'Portfolio allocation in the form of stocks,bonds,cash as percentages.  Example: --allocation 80,15,5') { |v| options[:allocation] = v.map &:to_f }
 end.parse!
 # TODO: Validate options
 
