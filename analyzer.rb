@@ -83,6 +83,10 @@ class Wealth
     return stocks.cents + bonds.cents + cash.cents
   end
 
+  def remainder_to_cash(total_cents)
+    cash.cents = total_cents - stocks.cents - bonds.cents
+  end
+
   def to_s
     "stocks: #{stocks}, bonds: #{bonds}, cash: #{cash}, total: #{total}"
   end
@@ -99,17 +103,18 @@ class Wealth
     cash_rate = cash_percentage / 100.0
     # wealth_deltas = {}
     stocks.cents = (stocks.cents * returns[:stock_real_return]) + stocks.cents
-    bonds.cents = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
-    cash.cents = (cash.cents * (cash_rate - returns[:inflation_rate])) + cash.cents
+    bonds.cents  = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
+    cash.cents   = (cash.cents * (cash_rate - returns[:inflation_rate])) + cash.cents
     puts "ending wealth #{self}"
   end
 
   def rebalance(allocation)
-    starting_total_wealth = total_cents
-    stocks.cents = starting_total_wealth * allocation[0] / 100.0
-    bonds.cents = starting_total_wealth * allocation[1] / 100.0
-    cash.cents = starting_total_wealth * allocation[2] / 100.0
-    raise "Wealth changed during rebalancing (from #{starting_total_wealth} to #{total_cents}" if (starting_total_wealth - total_cents).abs > 1
+    starting_total_wealth_cents = total_cents
+    stocks.cents = starting_total_wealth_cents * allocation[0] / 100.0
+    bonds.cents  = starting_total_wealth_cents * allocation[1] / 100.0
+    cash.cents   = remainder_to_cash(starting_total_wealth_cents) # Ensure we don't lose any pennies, if we come up with another kind of asset, this will have to be updated
+
+    raise "Wealth changed during rebalancing (from #{starting_total_wealth_cents} to #{total_cents}" if (starting_total_wealth_cents - total_cents).abs.positive?
   end
 end
 
