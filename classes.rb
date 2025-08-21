@@ -78,7 +78,7 @@ class Wealth
   end
 
   def simulate_returns(returns, cash_percentage = 1.5)
-    starting_wealth = clone
+    # starting_wealth = clone
     # puts "starting wealth: #{starting_wealth}"
     # <CSV::Row year:2016 stock_real_return:0.0944563173735895 bonds_real_return:-0.03258893833814591 inflation_rate:0.02074622132966919>
 
@@ -87,7 +87,7 @@ class Wealth
     bonds.cents  = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
     cash.cents   = (cash.cents * (cash_rate - returns[:inflation_rate])) + cash.cents
     recalc_total
-    puts "ending wealth    #{self}"
+    # puts "ending wealth    #{self}"
   end
 
   def rebalance(allocation)
@@ -103,18 +103,25 @@ class Wealth
   def withdrawal(amount)
     amount = amount.round(2)
     return if amount.zero?
-    withdrawn_stocks_cents = (amount * 100) * (stocks.cents / total.cents.to_f)
-    withdrawn_bonds_cents = (amount * 100) * (bonds.cents / total.cents.to_f)
-    withdrawn_cash_cents = (amount * 100) * (cash.cents / total.cents.to_f)
+    amount = total.dollars if amount > total.dollars
+    amount_cents = (amount * 100).round
+    correct_final_cents = total.cents - amount_cents
+    withdrawn_stocks_cents = (amount_cents * (stocks.cents / total.cents.to_f)).round
+    withdrawn_bonds_cents = (amount_cents * (bonds.cents / total.cents.to_f)).round if withdrawn_stocks_cents < amount_cents
+    # withdrawn_cash_cents = amount_cents * (cash.cents / total.cents.to_f)
+    withdrawn_cash_cents = (amount_cents - withdrawn_stocks_cents - withdrawn_bonds_cents)
     # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, withdrawn_stocks_cents: #{withdrawn_stocks_cents}, amount: #{amount}"
     stocks.cents -= withdrawn_stocks_cents
     bonds.cents -= withdrawn_bonds_cents
     cash.cents -= withdrawn_cash_cents
+    # puts "withdrawn_stocks_cents: #{withdrawn_stocks_cents}, withdrawn_bonds_cents: #{withdrawn_bonds_cents}, withdrawn_cash_cents: #{withdrawn_cash_cents}"
 
     withdrawn_total_cents = withdrawn_stocks_cents + withdrawn_bonds_cents + withdrawn_cash_cents
-    withdrawn_total_dollars = (withdrawn_total_cents / 100).round(2)
-    recalc_total
+    raise "Incorrect amount #{withdrawn_total_cents} withdrawn for request #{amount_cents}" if withdrawn_total_cents != amount_cents
+    withdrawn_total_dollars = (withdrawn_total_cents.to_f / 100).round(2)
     raise "Withdrawn amount #{withdrawn_total_dollars} does not match requested amount #{amount}" if withdrawn_total_dollars != amount
+    recalc_total
+    raise "Incorrect total #{total.cents} after withdrawal, should be #{correct_final_cents}" if total.cents != correct_final_cents
     return withdrawn_total_dollars
   end
 
@@ -124,7 +131,7 @@ class Wealth
     contributed_stocks_cents = (amount * 100) * (stocks.cents / total.cents.to_f)
     contributed_bonds_cents = (amount * 100) * (bonds.cents / total.cents.to_f)
     contributed_cash_cents = (amount * 100) * (cash.cents / total.cents.to_f)
-    puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, contributed_stocks_cents: #{contributed_stocks_cents}, amount: #{amount}"
+    # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, contributed_stocks_cents: #{contributed_stocks_cents}, amount: #{amount}"
     stocks.cents += contributed_stocks_cents
     bonds.cents += contributed_bonds_cents
     cash.cents += contributed_cash_cents
@@ -166,7 +173,6 @@ class YearStrategy
 
   def withdrawal(*)
     # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
-    puts "self.class: "
     raise "Method withdrawal not implemented on class `#{self.class}`"
   end
 end
