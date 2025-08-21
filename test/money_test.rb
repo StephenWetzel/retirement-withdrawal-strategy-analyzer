@@ -112,6 +112,133 @@ class TestWealth < Minitest::Test
     assert_equal 123.44, wealth_with_each.stocks.dollars
     assert_equal 789.02, wealth_with_each.cash.dollars
   end
+
+  def test_to_s_handles_large_numbers
+    wealth_large = Wealth.new(stocks: 123456789.1, bonds: 987654321.99, cash: 3865.47)
+    assert_equal 'stocks: $123,456,789.10, bonds: $987,654,321.99, cash: $3,865.47, total: $1,111,114,976.56', wealth_large.to_s
+  end
+
+  def test_to_s_handles_negative_numbers
+    wealth_large = Wealth.new(stocks: 123456789.1, bonds: -987654321.99, cash: 8651.59)
+    assert_equal 'stocks: $123,456,789.10, bonds: $-987,654,321.99, cash: $8,651.59, total: $-864,188,881.30', wealth_large.to_s
+  end
+
+  def test_simulate_returns_works
+    wealth_large = Wealth.new(stocks: 123456789.1, bonds: 987654321.99, cash: 8651.59)
+    returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0.1, 0.03, 0.01], true)
+    wealth_large.simulate_returns(returns, 1.5)
+    assert_equal [135802468.01, 1017283951.65, 8694.85, 1153095114.51], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+
+    returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, -0.2, -0.1, 0.01], true)
+    wealth_large.simulate_returns(returns, 1.5)
+    assert_equal [108641974.41, 915555556.49, 8738.32, 1024206269.22], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+
+    returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0.5512, 0.1254, 0.0884], true)
+    wealth_large.simulate_returns(returns, 1.5)
+    assert_equal [168525430.7, 1030366223.27, 8096.93, 1198899750.9], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+
+    returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0, 0, -0.1], true)
+    wealth_large.simulate_returns(returns, 1.5)
+    assert_equal [168525430.7, 1030366223.27, 9028.08, 1198900682.05], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+  end
+
+  def test_simulate_returns_works_using_real_data
+    wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
+    historical_returns_string = <<~HISTORICAL_DATA
+      year,stock_real_return,bonds_real_return,inflation_rate
+      2000,-.08834824605552538,.14775750646242503,.03386809269162194
+      2001,-.14135534259482485,.04420550083292096,.01551724137931032
+      2002,-.22011220158004152,.10553618729781222,.02376910016977929
+      2003,.19979281937731974,.011988541073214343,.018794914317302513
+      2004,.09244680737821653,.0041177669068463985,.03255561584373301
+      2005,.03541403830367562,-.0072384408209383855,.03415659485023648
+      2006,.11416722207167318,-.0045437471763276616,.025406504065040636
+      2007,.02139784829862279,.09149077192210564,.04081268582755193
+      2008,-.39210277393775517,.1466626229710497,.0009141290064560437
+      2009,.2653672270175871,-.0934180968046141,.027213311262058282
+      2010,.12318659603234372,.04533672678173328,.014957235273143077
+    HISTORICAL_DATA
+    historical_returns_csv = CSV.parse(historical_returns_string, headers: true, header_converters: :symbol, converters: %i[integer float])
+    expected_values = [
+      [911.65, 1147.76, 981.13, 3040.54],
+      [782.78, 1198.5, 980.62, 2961.9],
+      [610.48, 1324.99, 972.02, 2907.49],
+      [732.45, 1340.87, 968.33, 3041.65],
+      [800.16, 1346.39, 951.33, 3097.88],
+      [828.5, 1336.64, 933.11, 3098.25],
+      [923.09, 1330.57, 923.4, 3177.06],
+      [942.84, 1452.3, 899.56, 3294.7],
+      [573.15, 1665.3, 912.23, 3150.68],
+      [725.25, 1509.73, 901.09, 3136.07],
+      [814.59, 1578.18, 901.13, 3293.9]
+    ]
+
+    assert_equal [1000, 1000, 1000, 3000], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+    historical_returns_csv.each_with_index do |returns, ii|
+      wealth_basic.simulate_returns(returns, 1.5)
+      assert_equal expected_values[ii], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+    end
+  end
+
+  def test_rebalance_works
+    wealth_large = Wealth.new(stocks: 123456789.1, bonds: 987654321.99, cash: 8651.59)
+    wealth_large.rebalance([80, 15, 5])
+    assert_equal [888895810.14, 166667964.4, 55555988.14, 1111119762.68], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+
+    wealth_large.rebalance([1.00, 2.00, 97.00])
+    assert_equal [11111197.63, 22222395.25, 1077786169.8, 1111119762.68], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+
+    wealth_large.rebalance([100, 0, 0])
+    assert_equal [1111119762.68, 0, 0, 1111119762.68], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+
+    wealth_large.rebalance([33.33, 33.33, 33.34])
+    assert_equal [370336216.9, 370336216.9, 370447328.88, 1111119762.68], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+  end
+
+  def test_rebalance_doesnt_lose_or_create_pennies
+    wealth_small = Wealth.new(stocks: 1.01, bonds: 1, cash: 1)
+    wealth_small.rebalance([33.33, 33.33, 33.34])
+    assert_equal [1, 1, 1.01, 3.01], [wealth_small.stocks.dollars, wealth_small.bonds.dollars, wealth_small.cash.dollars, wealth_small.total.dollars]
+    wealth_small.rebalance([79.91, 15.12, 4.97])
+    assert_equal [2.41, 0.46, 0.14, 3.01], [wealth_small.stocks.dollars, wealth_small.bonds.dollars, wealth_small.cash.dollars, wealth_small.total.dollars]
+  end
+
+  def test_withdrawal_works
+    wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
+
+    assert_equal 3, wealth_basic.withdrawal(3)
+    assert_equal [999, 999, 999, 2997], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 300, wealth_basic.withdrawal(300)
+    assert_equal [899, 899, 899, 2697], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 283.78, wealth_basic.withdrawal(283.78)
+    assert_equal [804.41, 804.41, 804.40, 2413.22], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 2413.21, wealth_basic.withdrawal(2413.21)
+    assert_equal [0, 0, 0.01, 0.01], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 0.01, wealth_basic.withdrawal(1)
+    assert_equal [0, 0, 0, 0], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+  end
 end
 
 # rubocop:enable Style/NumericLiterals
+
+def withdrawal(amount)
+  amount = amount.round(2)
+  return if amount.zero?
+  withdrawn_stocks_cents = (amount * 100) * (stocks.cents / total.cents.to_f)
+  withdrawn_bonds_cents = (amount * 100) * (bonds.cents / total.cents.to_f)
+  withdrawn_cash_cents = (amount * 100) * (cash.cents / total.cents.to_f)
+  # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, withdrawn_stocks_cents: #{withdrawn_stocks_cents}, amount: #{amount}"
+  stocks.cents -= withdrawn_stocks_cents
+  bonds.cents -= withdrawn_bonds_cents
+  cash.cents -= withdrawn_cash_cents
+
+  withdrawn_total_cents = withdrawn_stocks_cents + withdrawn_bonds_cents + withdrawn_cash_cents
+  withdrawn_total_dollars = (withdrawn_total_cents / 100).round(2)
+  recalc_total
+  raise "Withdrawn amount #{withdrawn_total_dollars} does not match requested amount #{amount}" if withdrawn_total_dollars != amount
+  return withdrawn_total_dollars
+end
