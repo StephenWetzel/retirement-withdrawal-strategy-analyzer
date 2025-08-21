@@ -36,21 +36,9 @@ class Money
 
   def to_s
     # TODO: Is this really the best way to do this?
-    # TODO: Ensure we always have 2 decimals
-    "$#{dollars.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse}"
+    "$#{format('%.2f', dollars).reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse}"
   end
 end
-
-# %w[stocks bonds cash].each do |name|
-#   define_method "#{name}_dollars=" do |value|
-#     puts "store #{value}"
-#     instance_variable_set("@#{name}", value * 100)
-#   end
-
-#   define_method name.to_s do
-#     (instance_variable_get("@#{name}") / 100.0).round(2)
-#   end
-# end
 
 class Wealth
   attr_accessor :stocks, :bonds, :cash, :total
