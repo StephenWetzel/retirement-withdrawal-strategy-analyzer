@@ -127,19 +127,19 @@ class TestWealth < Minitest::Test
     wealth_large = Wealth.new(stocks: 123456789.1, bonds: 987654321.99, cash: 8651.59)
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0.1, 0.03, 0.01], true)
     wealth_large.simulate_returns(returns, 1.5)
-    assert_equal [135802468.01, 1017283951.65, 8694.85, 1153095114.51], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+    assert_equal [135802468.01, 1017283951.65, 8694.42, 1153095114.08], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
 
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, -0.2, -0.1, 0.01], true)
     wealth_large.simulate_returns(returns, 1.5)
-    assert_equal [108641974.41, 915555556.49, 8738.32, 1024206269.22], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+    assert_equal [108641974.41, 915555556.49, 8737.46, 1024206268.36], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
 
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0.5512, 0.1254, 0.0884], true)
     wealth_large.simulate_returns(returns, 1.5)
-    assert_equal [168525430.7, 1030366223.27, 8096.93, 1198899750.9], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+    assert_equal [168525430.7, 1030366223.27, 8148.22, 1198899802.19], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
 
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0, 0, -0.1], true)
     wealth_large.simulate_returns(returns, 1.5)
-    assert_equal [168525430.7, 1030366223.27, 9028.08, 1198900682.05], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
+    assert_equal [168525430.7, 1030366223.27, 9189.38, 1198900843.35], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
   end
 
   def test_simulate_returns_works_using_real_data
@@ -160,17 +160,17 @@ class TestWealth < Minitest::Test
     HISTORICAL_DATA
     historical_returns_csv = CSV.parse(historical_returns_string, headers: true, header_converters: :symbol, converters: %i[integer float])
     expected_values = [
-      [911.65, 1147.76, 981.13, 3040.54],
-      [782.78, 1198.5, 980.62, 2961.9],
-      [610.48, 1324.99, 972.02, 2907.49],
-      [732.45, 1340.87, 968.33, 3041.65],
-      [800.16, 1346.39, 951.33, 3097.88],
-      [828.5, 1336.64, 933.11, 3098.25],
-      [923.09, 1330.57, 923.4, 3177.06],
-      [942.84, 1452.3, 899.56, 3294.7],
-      [573.15, 1665.3, 912.23, 3150.68],
-      [725.25, 1509.73, 901.09, 3136.07],
-      [814.59, 1578.18, 901.13, 3293.9]
+      [911.65, 1147.76, 981.75, 3041.16],
+      [782.78, 1198.5, 981.25, 2962.53],
+      [610.48, 1324.99, 972.85, 2908.32],
+      [732.45, 1340.87, 969.23, 3042.55],
+      [800.16, 1346.39, 952.75, 3099.3],
+      [828.5, 1336.64, 935.1, 3100.24],
+      [923.09, 1330.57, 925.61, 3179.27],
+      [942.84, 1452.3, 902.65, 3297.79],
+      [573.15, 1665.3, 915.35, 3153.8],
+      [725.25, 1509.73, 904.47, 3139.45],
+      [814.59, 1578.18, 904.51, 3297.28]
     ]
 
     assert_equal [1000, 1000, 1000, 3000], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
@@ -224,21 +224,3 @@ class TestWealth < Minitest::Test
 end
 
 # rubocop:enable Style/NumericLiterals
-
-def withdrawal(amount)
-  amount = amount.round(2)
-  return if amount.zero?
-  withdrawn_stocks_cents = (amount * 100) * (stocks.cents / total.cents.to_f)
-  withdrawn_bonds_cents = (amount * 100) * (bonds.cents / total.cents.to_f)
-  withdrawn_cash_cents = (amount * 100) * (cash.cents / total.cents.to_f)
-  # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, withdrawn_stocks_cents: #{withdrawn_stocks_cents}, amount: #{amount}"
-  stocks.cents -= withdrawn_stocks_cents
-  bonds.cents -= withdrawn_bonds_cents
-  cash.cents -= withdrawn_cash_cents
-
-  withdrawn_total_cents = withdrawn_stocks_cents + withdrawn_bonds_cents + withdrawn_cash_cents
-  withdrawn_total_dollars = (withdrawn_total_cents / 100).round(2)
-  recalc_total
-  raise "Withdrawn amount #{withdrawn_total_dollars} does not match requested amount #{amount}" if withdrawn_total_dollars != amount
-  return withdrawn_total_dollars
-end

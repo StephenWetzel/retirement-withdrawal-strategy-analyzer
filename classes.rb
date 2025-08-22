@@ -85,7 +85,7 @@ class Wealth
     cash_rate = cash_percentage / 100.0
     stocks.cents = (stocks.cents * returns[:stock_real_return]) + stocks.cents
     bonds.cents  = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
-    cash.cents   = (cash.cents * (cash_rate - returns[:inflation_rate])) + cash.cents
+    cash.cents   = (cash.cents / (1 + returns[:inflation_rate]) * (1 + cash_rate))
     recalc_total
     # puts "ending wealth    #{self}"
   end
