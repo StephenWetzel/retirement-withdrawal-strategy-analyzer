@@ -4,8 +4,11 @@ require "minitest/autorun"
 require "minitest/reporters"
 require "classes"
 Minitest::Reporters.use!
+Warning[:deprecated] = true
 
 # rubocop:disable Style/NumericLiterals
+
+puts "Running tests with version #{RUBY_DESCRIPTION}"
 
 # Test the Money class
 class TestMoney < Minitest::Test
@@ -205,6 +208,8 @@ class TestWealth < Minitest::Test
 
   def test_withdrawal_works
     wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
+    assert_equal 0, wealth_basic.withdrawal(-1)
+    assert_equal [1000, 1000, 1000, 3000], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
 
     assert_equal 3, wealth_basic.withdrawal(3)
     assert_equal [999, 999, 999, 2997], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
@@ -220,6 +225,51 @@ class TestWealth < Minitest::Test
 
     assert_equal 0.01, wealth_basic.withdrawal(1)
     assert_equal [0, 0, 0, 0], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+  end
+
+  def test_withdrawal_works_with_only_stocks
+    wealth_all_stocks = Wealth.new(stocks: 1000, bonds: 0, cash: 0)
+
+    assert_equal 1, wealth_all_stocks.withdrawal(1)
+    assert_equal [999, 0, 0, 999], [wealth_all_stocks.stocks.dollars, wealth_all_stocks.bonds.dollars, wealth_all_stocks.cash.dollars, wealth_all_stocks.total.dollars]
+
+    assert_equal 783.45, wealth_all_stocks.withdrawal(783.45)
+    assert_equal [215.55, 0, 0, 215.55], [wealth_all_stocks.stocks.dollars, wealth_all_stocks.bonds.dollars, wealth_all_stocks.cash.dollars, wealth_all_stocks.total.dollars]
+
+    assert_equal 215.55, wealth_all_stocks.withdrawal(999)
+    assert_equal [0, 0, 0, 0], [wealth_all_stocks.stocks.dollars, wealth_all_stocks.bonds.dollars, wealth_all_stocks.cash.dollars, wealth_all_stocks.total.dollars]
+
+    assert_equal 0, wealth_all_stocks.withdrawal(0.01)
+    assert_equal [0, 0, 0, 0], [wealth_all_stocks.stocks.dollars, wealth_all_stocks.bonds.dollars, wealth_all_stocks.cash.dollars, wealth_all_stocks.total.dollars]
+  end
+
+  def test_withdrawal_works_with_only_bonds
+    wealth_all_bonds = Wealth.new(stocks: 0, bonds: 1000, cash: 0)
+
+    assert_equal 1, wealth_all_bonds.withdrawal(1)
+    assert_equal [0, 999, 0, 999], [wealth_all_bonds.stocks.dollars, wealth_all_bonds.bonds.dollars, wealth_all_bonds.cash.dollars, wealth_all_bonds.total.dollars]
+
+    assert_equal 998.99, wealth_all_bonds.withdrawal(998.99)
+    assert_equal [0, 0.01, 0, 0.01], [wealth_all_bonds.stocks.dollars, wealth_all_bonds.bonds.dollars, wealth_all_bonds.cash.dollars, wealth_all_bonds.total.dollars]
+
+    assert_equal 0.01, wealth_all_bonds.withdrawal(1)
+    assert_equal [0, 0, 0, 0], [wealth_all_bonds.stocks.dollars, wealth_all_bonds.bonds.dollars, wealth_all_bonds.cash.dollars, wealth_all_bonds.total.dollars]
+  end
+
+  def test_contribute_works
+    wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
+
+    assert_equal 3, wealth_basic.contribute(3)
+    assert_equal [1001, 1001, 1001, 3003], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 300, wealth_basic.contribute(300)
+    assert_equal [1101, 1101, 1101, 3303], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 856498756947, wealth_basic.contribute(856498756947)
+    assert_equal [285499586750, 285499586750, 285499586750, 856498760250], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+
+    assert_equal 0.01, wealth_basic.contribute(0.01)
+    assert_equal [285499586750, 285499586750, 285499586750.01, 856498760250.01], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
   end
 end
 

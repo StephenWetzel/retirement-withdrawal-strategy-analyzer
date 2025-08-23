@@ -102,12 +102,13 @@ class Wealth
 
   def withdrawal(amount)
     amount = amount.round(2)
-    return if amount.zero?
+    return 0 if amount <= 0
+    return 0 if total.cents <= 0
     amount = total.dollars if amount > total.dollars
     amount_cents = (amount * 100).round
     correct_final_cents = total.cents - amount_cents
     withdrawn_stocks_cents = (amount_cents * (stocks.cents / total.cents.to_f)).round
-    withdrawn_bonds_cents = (amount_cents * (bonds.cents / total.cents.to_f)).round if withdrawn_stocks_cents < amount_cents
+    withdrawn_bonds_cents = withdrawn_stocks_cents < amount_cents ? (amount_cents * (bonds.cents / total.cents.to_f)).round : 0
     # withdrawn_cash_cents = amount_cents * (cash.cents / total.cents.to_f)
     withdrawn_cash_cents = (amount_cents - withdrawn_stocks_cents - withdrawn_bonds_cents)
     # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, withdrawn_stocks_cents: #{withdrawn_stocks_cents}, amount: #{amount}"
@@ -118,7 +119,7 @@ class Wealth
 
     withdrawn_total_cents = withdrawn_stocks_cents + withdrawn_bonds_cents + withdrawn_cash_cents
     raise "Incorrect amount #{withdrawn_total_cents} withdrawn for request #{amount_cents}" if withdrawn_total_cents != amount_cents
-    withdrawn_total_dollars = (withdrawn_total_cents.to_f / 100).round(2)
+    withdrawn_total_dollars = (withdrawn_total_cents / 100.0).round(2)
     raise "Withdrawn amount #{withdrawn_total_dollars} does not match requested amount #{amount}" if withdrawn_total_dollars != amount
     recalc_total
     raise "Incorrect total #{total.cents} after withdrawal, should be #{correct_final_cents}" if total.cents != correct_final_cents
@@ -127,17 +128,19 @@ class Wealth
 
   def contribute(amount)
     amount = amount.round(2)
-    return if amount.zero?
-    contributed_stocks_cents = (amount * 100) * (stocks.cents / total.cents.to_f)
-    contributed_bonds_cents = (amount * 100) * (bonds.cents / total.cents.to_f)
-    contributed_cash_cents = (amount * 100) * (cash.cents / total.cents.to_f)
+    amount_cents = (amount * 100).round
+    return 0 if amount.zero?
+    contributed_stocks_cents = ((amount * 100) * (stocks.cents / total.cents.to_f)).round
+    contributed_bonds_cents = ((amount * 100) * (bonds.cents / total.cents.to_f)).round
+    contributed_cash_cents = (amount_cents - contributed_stocks_cents - contributed_bonds_cents)
     # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, contributed_stocks_cents: #{contributed_stocks_cents}, amount: #{amount}"
     stocks.cents += contributed_stocks_cents
     bonds.cents += contributed_bonds_cents
     cash.cents += contributed_cash_cents
 
     contributed_total_cents = contributed_stocks_cents + contributed_bonds_cents + contributed_cash_cents
-    contributed_total_dollars = (contributed_total_cents / 100).round(2)
+    contributed_total_dollars = (contributed_total_cents / 100.0).round(2)
+    # puts "contributed_stocks_cents: #{contributed_stocks_cents}, contributed_bonds_cents: #{contributed_bonds_cents}, contributed_cash_cents: #{contributed_cash_cents}, contributed_total_cents: #{contributed_total_cents}"
     raise "Contributed amount #{contributed_total_dollars} does not match requested amount #{amount}" if contributed_total_dollars != amount
     recalc_total
     return contributed_total_dollars
@@ -187,7 +190,7 @@ class Accumulation < YearStrategy
 
   def withdrawal(wealth)
     contributed_amount = wealth.contribute(contribution_amount)
-    puts "Contributing #{contributed_amount}"
+    # puts "Contributing #{contributed_amount}"
     return contributed_amount
   end
 end
@@ -203,7 +206,7 @@ class ConstantDollar < YearStrategy
   def withdrawal(wealth)
     withdrawal_request = check_withdrawal_request(wealth, withdrawal_amount)
     withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    puts "Withdrawing #{withdrawn_amount}"
+    # puts "Withdrawing #{withdrawn_amount}"
     return withdrawn_amount
   end
 end
@@ -220,7 +223,7 @@ class ConstantPercentage < YearStrategy
     withdrawal_request = wealth.total.dollars * withdrawal_percentage / 100.0
     withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
     withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    puts "Withdrawing #{withdrawn_amount}"
+    # puts "Withdrawing #{withdrawn_amount}"
     return withdrawn_amount
   end
 end
@@ -256,7 +259,7 @@ class Strategy
     prior_year = nil
     year_hashes.each do |year_hash|
       year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash, prior_year)
-      puts "year_obj: #{year_obj.inspect}"
+      # puts "year_obj: #{year_obj.inspect}"
       year_objs.append(year_obj)
       prior_year = year_obj
     end
