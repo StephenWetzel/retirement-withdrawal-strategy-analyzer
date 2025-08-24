@@ -28,3 +28,7 @@ Metrics/AbcSize:
   Enabled: false
 Metrics/BlockLength:
   Enabled: false
+
+# I think these are more readable
+Naming/VariableNumber:
+  EnforcedStyle: snake_case
