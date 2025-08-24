@@ -129,7 +129,7 @@ class Wealth
   def contribute(amount)
     amount = amount.round(2)
     amount_cents = (amount * 100).round
-    return 0 if amount.zero?
+    return 0 if amount <= 0
     contributed_stocks_cents = ((amount * 100) * (stocks.cents / total.cents.to_f)).round
     contributed_bonds_cents = ((amount * 100) * (bonds.cents / total.cents.to_f)).round
     contributed_cash_cents = (amount_cents - contributed_stocks_cents - contributed_bonds_cents)
@@ -147,25 +147,70 @@ class Wealth
   end
 end
 
+# Strategies, create child classes for specific strategies
+class Strategy
+  attr_accessor :years, :description
+
+  def initialize(json)
+    strat = JSON.parse(json, symbolize_names: true)
+    @years = self.class.convert_years(strat[:years])
+    @description = strat[:description]
+  end
+
+  def get_year(year_num)
+    # TODO: Replace 'same' values with last actual value, on file load
+    return @years.last if year_num > @years.count
+    return @years[year_num - 1]
+  end
+
+  private
+
+  def self.get_strategy_class(strategy_name)
+    strategy_class_mapping = {
+      accumulation: Accumulation,
+      constant_dollar: ConstantDollar,
+      constant_percentage: ConstantPercentage,
+      hebeler_autopilot2: HebelerAutopilot2
+    }
+    strategy_class = strategy_class_mapping[strategy_name.to_sym]
+    # TODO: Support 'same' as a strategy_name
+    raise "Unknown strategy `#{strategy_name}`" if strategy_class.nil?
+    return strategy_class
+  end
+
+  def self.convert_years(year_hashes)
+    # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
+    year_objs = []
+    prior_year = nil
+    year_hashes.each do |year_hash|
+      year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash, prior_year)
+      # puts "year_obj: #{year_obj.inspect}"
+      year_objs.append(year_obj)
+      prior_year = year_obj
+    end
+    return year_objs
+  end
+end
+
 class YearStrategy
   attr_accessor :strategy, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
 
-  def self.get_arg_value(year_hash, prior_year, arg_name)
+  def self.get_arg_value(year_hash, prior_year, arg_name, required = true)
     # TODO: Is prior_year a hash or an object?
     return prior_year.send(arg_name) if year_hash[arg_name] == 'same' && !prior_year.nil?
     return year_hash[arg_name] unless year_hash[arg_name].nil?
     return prior_year.send(arg_name) unless prior_year.nil?
 
-    puts "Warning: Cannot find value for #{arg_name}"
+    puts "Warning: Cannot find value for #{arg_name}" if required
     return nil
   end
 
   def initialize(year_hash, prior_year = nil)
     @strategy = self.class.get_arg_value(year_hash, prior_year, :strategy)
-    @additional_income = self.class.get_arg_value(year_hash, prior_year, :additional_income)
-    @additional_spend = self.class.get_arg_value(year_hash, prior_year, :additional_spend)
-    @min_withdrawal = self.class.get_arg_value(year_hash, prior_year, :min_withdrawal)
-    @max_withdrawal = self.class.get_arg_value(year_hash, prior_year, :max_withdrawal)
+    @additional_income = self.class.get_arg_value(year_hash, prior_year, :additional_income, false)
+    @additional_spend = self.class.get_arg_value(year_hash, prior_year, :additional_spend, false)
+    @min_withdrawal = self.class.get_arg_value(year_hash, prior_year, :min_withdrawal, false)
+    @max_withdrawal = self.class.get_arg_value(year_hash, prior_year, :max_withdrawal, false)
   end
 
   def check_withdrawal_request(wealth, withdrawal_request)
@@ -189,6 +234,7 @@ class Accumulation < YearStrategy
   end
 
   def withdrawal(wealth)
+    return 0 if contribution_amount <= 0 # Should we allow negative amounts here?
     contributed_amount = wealth.contribute(contribution_amount)
     # puts "Contributing #{contributed_amount}"
     return contributed_amount
@@ -235,48 +281,5 @@ class HebelerAutopilot2 < YearStrategy
     super(year_hash)
     @first_year_withdrawal_percent = self.class.get_arg_value(year_hash, prior_year, :first_year_withdrawal_percent)
     @prior_year_percent = self.class.get_arg_value(year_hash, prior_year, :prior_year_percent)
-  end
-end
-
-# Strategies, create child classes for specific strategies
-class Strategy
-  def self.get_strategy_class(strategy_name)
-    strategy_class_mapping = {
-      accumulation: Accumulation,
-      constant_dollar: ConstantDollar,
-      constant_percentage: ConstantPercentage,
-      hebeler_autopilot2: HebelerAutopilot2
-    }
-    strategy_class = strategy_class_mapping[strategy_name.to_sym]
-    # TODO: Support 'same' as a strategy_name
-    raise "Unknown strategy `#{strategy_name}`" if strategy_class.nil?
-    return strategy_class
-  end
-
-  def self.convert_years(year_hashes)
-    # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
-    year_objs = []
-    prior_year = nil
-    year_hashes.each do |year_hash|
-      year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash, prior_year)
-      # puts "year_obj: #{year_obj.inspect}"
-      year_objs.append(year_obj)
-      prior_year = year_obj
-    end
-    return year_objs
-  end
-
-  attr_accessor :years, :description
-
-  def initialize(json)
-    strat = JSON.parse(json, symbolize_names: true)
-    @years = self.class.convert_years(strat[:years])
-    @description = strat[:description]
-  end
-
-  def get_year(year_num)
-    # TODO: Replace 'same' values with last actual value, on file load
-    return @years.last if year_num > @years.count
-    return @years[year_num - 1]
   end
 end
