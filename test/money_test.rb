@@ -39,7 +39,7 @@ end
 
 # Test the Wealth class
 class TestWealth < Minitest::Test
-  attr_reader :wealth_only_stocks, :wealth_with_each, :wealth_large, :wealth_large_negatitve, :wealth_basic, :wealth_small, :wealth_all_stocks, :wealth_all_bonds
+  attr_reader :wealth, :wealth_only_stocks, :wealth_with_each, :wealth_large, :wealth_large_negatitve, :wealth_basic, :wealth_small, :wealth_all_stocks, :wealth_all_bonds
 
   def setup
     @wealth = Wealth.new(total: 12_345, allocation: [1, 11, 88])
@@ -55,14 +55,14 @@ class TestWealth < Minitest::Test
   end
 
   def test_that_allocation_assignment_works
-    assert_equal 12_345, @wealth.stocks.cents
-    assert_equal 123.45, @wealth.stocks.dollars
-    assert_equal 135_795, @wealth.bonds.cents
-    assert_equal 1357.95, @wealth.bonds.dollars
-    assert_equal 1_086_360, @wealth.cash.cents
-    assert_equal 10_863.60, @wealth.cash.dollars
-    assert_equal 1_234_500, @wealth.total.cents
-    assert_equal 12_345, @wealth.total.dollars
+    assert_equal 12_345, wealth.stocks.cents
+    assert_equal 123.45, wealth.stocks.dollars
+    assert_equal 135_795, wealth.bonds.cents
+    assert_equal 1357.95, wealth.bonds.dollars
+    assert_equal 1_086_360, wealth.cash.cents
+    assert_equal 10_863.60, wealth.cash.dollars
+    assert_equal 1_234_500, wealth.total.cents
+    assert_equal 12_345, wealth.total.dollars
   end
 
   def test_that_allocation_assignment_works_with_only_stocks
@@ -262,6 +262,36 @@ class TestWealth < Minitest::Test
 
     assert_equal 0, wealth_basic.contribute(-1)
     assert_equal [285499586750, 285499586750, 285499586750.01, 856498760250.01], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
+  end
+
+  def test_allocation_works
+    assert_equal 0.333333, wealth_basic.find_allocation(:stocks).round(6)
+    assert_equal 0.333333, wealth_basic.find_allocation(:bonds).round(6)
+    assert_equal 0.333333, wealth_basic.find_allocation(:cash).round(6)
+    assert_equal 1, wealth_only_stocks.find_allocation(:stocks).round(6)
+    assert_equal 0, wealth_only_stocks.find_allocation(:bonds).round(6)
+    assert_equal 0, wealth_only_stocks.find_allocation(:cash).round(6)
+    assert_equal 0.01, wealth.find_allocation(:stocks).round(6)
+    assert_equal 0.11, wealth.find_allocation(:bonds).round(6)
+    assert_equal 0.88, wealth.find_allocation(:cash).round(6)
+  end
+
+  # def print_allocations(stocks_pct, bonds_pct, cash_pct)
+  #   proc { puts "stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}, cash_pct: #{cash_pct}" }
+  # end
+
+  def test_allocation_random
+    (0..100).each do |ii|
+      stocks_pct = rand(0..10000) / 100.0
+      bonds_pct = (rand(0..((100.0 - stocks_pct) * 100.0)) / 100.0).round(2)
+      cash_pct = (100.0 - stocks_pct - bonds_pct).round(2)
+      random_wealth = Wealth.new(total: 1000, allocation: [stocks_pct, bonds_pct, cash_pct])
+      stocks_allocation = (random_wealth.find_allocation(:stocks) * 100).round(4)
+      bonds_allocation = (random_wealth.find_allocation(:bonds) * 100).round(4)
+      cash_allocation = (random_wealth.find_allocation(:cash) * 100).round(4)
+      result = stocks_pct == stocks_allocation && bonds_pct == bonds_allocation && cash_pct == cash_allocation
+      assert result, "Starting allocations #{[stocks_pct, bonds_pct, cash_pct]}, do not match ending allocations #{[stocks_allocation, bonds_allocation, cash_allocation]}, iteration #{ii}"
+    end
   end
 end
 

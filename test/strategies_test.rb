@@ -30,8 +30,8 @@ class TestAccumulation < Minitest::Test
   attr_reader :accumulation_strategy_year_300, :accumulation_strategy_year_15673, :wealth_basic
 
   def setup
-    @accumulation_strategy_year_300 = Accumulation.new(JSON.parse('{"strategy":"accumulation","contribution_amount":300,"additional_income":0,"additional_spend":0}', symbolize_names: true), {})
-    @accumulation_strategy_year_15673 = Accumulation.new(JSON.parse('{"strategy":"accumulation","contribution_amount":15673,"additional_income":0,"additional_spend":0}', symbolize_names: true), {})
+    @accumulation_strategy_year_300 = Accumulation.new(year_hash: JSON.parse('{"strategy":"accumulation","contribution_amount":300,"additional_income":0,"additional_spend":0}', symbolize_names: true), year_num: 1)
+    @accumulation_strategy_year_15673 = Accumulation.new(year_hash: JSON.parse('{"strategy":"accumulation","contribution_amount":15673,"additional_income":0,"additional_spend":0}', symbolize_names: true), year_num: 1)
     @wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
   end
 
@@ -45,20 +45,20 @@ class TestAccumulation < Minitest::Test
 
   def test_a_variety_of_withdrawal_amounts
     assert_equal 3000, wealth_basic.total.dollars
-    assert_equal 0.01, Accumulation.new({ strategy: "accumulation", contribution_amount: 0.01 }, {}).withdrawal(wealth_basic)
+    assert_equal 0.01, Accumulation.new(year_hash: { strategy: "accumulation", contribution_amount: 0.01 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 3000.01, wealth_basic.total.dollars
-    assert_equal 1, Accumulation.new({ strategy: "accumulation", contribution_amount: 1 }, {}).withdrawal(wealth_basic)
+    assert_equal 1, Accumulation.new(year_hash: { strategy: "accumulation", contribution_amount: 1 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 3001.01, wealth_basic.total.dollars
-    assert_equal 0, Accumulation.new({ strategy: "accumulation", contribution_amount: -1 }, {}).withdrawal(wealth_basic)
+    assert_equal 0, Accumulation.new(year_hash: { strategy: "accumulation", contribution_amount: -1 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 3001.01, wealth_basic.total.dollars
-    assert_equal 9498362846378, Accumulation.new({ strategy: "accumulation", contribution_amount: 9498362846378 }, {}).withdrawal(wealth_basic)
+    assert_equal 9498362846378, Accumulation.new(year_hash: { strategy: "accumulation", contribution_amount: 9498362846378 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 9498362849379.01, wealth_basic.total.dollars
   end
 end
 
 # Test the ConstantDollar class
 class TestConstantDollar < Minitest::Test
-  attr_reader :accumulation_strategy_year_300, :accumulation_strategy_year_15673, :wealth_basic
+  attr_reader :wealth_basic
 
   def setup
     @wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
@@ -66,29 +66,24 @@ class TestConstantDollar < Minitest::Test
 
   def test_a_variety_of_withdrawal_amounts
     assert_equal 3000, wealth_basic.total.dollars
-    assert_equal 0.01, ConstantDollar.new({ strategy: "constant_dollar", withdrawal_amount: 0.01 }, {}).withdrawal(wealth_basic)
+    assert_equal 0.01, ConstantDollar.new(year_hash: { strategy: "constant_dollar", withdrawal_amount: 0.01 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2999.99, wealth_basic.total.dollars
-    assert_equal 1, ConstantDollar.new({ strategy: "constant_dollar", withdrawal_amount: 1 }, {}).withdrawal(wealth_basic)
+    assert_equal 1, ConstantDollar.new(year_hash: { strategy: "constant_dollar", withdrawal_amount: 1 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2998.99, wealth_basic.total.dollars
-    assert_equal 0, ConstantDollar.new({ strategy: "constant_dollar", withdrawal_amount: -1 }, {}).withdrawal(wealth_basic)
+    assert_equal 0, ConstantDollar.new(year_hash: { strategy: "constant_dollar", withdrawal_amount: -1 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2998.99, wealth_basic.total.dollars
-    assert_equal 2998.98, ConstantDollar.new({ strategy: "constant_dollar", withdrawal_amount: 2998.98 }, {}).withdrawal(wealth_basic)
+    assert_equal 2998.98, ConstantDollar.new(year_hash: { strategy: "constant_dollar", withdrawal_amount: 2998.98 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 0.01, wealth_basic.total.dollars
-    assert_equal 0.01, ConstantDollar.new({ strategy: "constant_dollar", withdrawal_amount: 5000000 }, {}).withdrawal(wealth_basic)
+    assert_equal 0.01, ConstantDollar.new(year_hash: { strategy: "constant_dollar", withdrawal_amount: 5000000 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 0, wealth_basic.total.dollars
-    assert_equal 0, ConstantDollar.new({ strategy: "constant_dollar", withdrawal_amount: 5000000 }, {}).withdrawal(wealth_basic)
+    assert_equal 0, ConstantDollar.new(year_hash: { strategy: "constant_dollar", withdrawal_amount: 5000000 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 0, wealth_basic.total.dollars
-  end
-
-  def test_min_and_max_withdrawal
-    # TODO: Implement
-    # Don't allow overwithdrawal even if min requires it
   end
 end
 
 # Test the ConstantPercentage class
 class TestConstantPercentage < Minitest::Test
-  attr_reader :accumulation_strategy_year_300, :accumulation_strategy_year_15673, :wealth_basic
+  attr_reader :wealth_basic
 
   def setup
     @wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
@@ -96,27 +91,86 @@ class TestConstantPercentage < Minitest::Test
 
   def test_a_variety_of_withdrawal_amounts
     assert_equal 3000, wealth_basic.total.dollars
-    assert_equal 120, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 4 }, {}).withdrawal(wealth_basic)
+    assert_equal 120, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 4 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2880, wealth_basic.total.dollars
-    assert_equal 0, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: -4 }, {}).withdrawal(wealth_basic)
+    assert_equal 0, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: -4 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2880, wealth_basic.total.dollars
-    assert_equal 0.29, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 0.01 }, {}).withdrawal(wealth_basic)
+    assert_equal 0.29, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 0.01 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2879.71, wealth_basic.total.dollars
-    assert_equal 115.19, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 4 }, {}).withdrawal(wealth_basic)
+    assert_equal 115.19, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 4 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2764.52, wealth_basic.total.dollars
-    assert_equal 110.58, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 4 }, {}).withdrawal(wealth_basic)
+    assert_equal 110.58, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 4 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2653.94, wealth_basic.total.dollars
-    assert_equal 106.16, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 4 }, {}).withdrawal(wealth_basic)
+    assert_equal 106.16, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 4 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 2547.78, wealth_basic.total.dollars
-    assert_equal 952.51, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 37.386 }, {}).withdrawal(wealth_basic)
+    assert_equal 952.51, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 37.386 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 1595.27, wealth_basic.total.dollars
-    assert_equal 1435.74, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 90 }, {}).withdrawal(wealth_basic)
+    assert_equal 1435.74, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 90 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 159.53, wealth_basic.total.dollars
-    assert_equal 159.53, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 200 }, {}).withdrawal(wealth_basic)
+    assert_equal 159.53, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 200 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 0, wealth_basic.total.dollars
-    assert_equal 0, ConstantPercentage.new({ strategy: "constant_percentage", withdrawal_percentage: 200 }, {}).withdrawal(wealth_basic)
+    assert_equal 0, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 200 }, year_num: 1).withdrawal(wealth_basic)
     assert_equal 0, wealth_basic.total.dollars
+  end
 
+  def test_min_and_max_withdrawal
+    assert_equal 3000, wealth_basic.total.dollars
+    assert_equal 120, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 4, min_withdrawal: 100, max_withdrawal: 500 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 2880, wealth_basic.total.dollars
+    assert_equal 100, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 0.1, min_withdrawal: 100, max_withdrawal: 500 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 2780, wealth_basic.total.dollars
+    assert_equal 500, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 50, min_withdrawal: 100, max_withdrawal: 500 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 2280, wealth_basic.total.dollars
+    assert_equal 1000, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 0.1, min_withdrawal: 1000, max_withdrawal: 5000 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 1280, wealth_basic.total.dollars
+    assert_equal 1000, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 0.1, min_withdrawal: 1000, max_withdrawal: 5000 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 280, wealth_basic.total.dollars
+    assert_equal 280, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 0.1, min_withdrawal: 1000, max_withdrawal: 5000 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 0, wealth_basic.total.dollars
+    assert_equal 0, ConstantPercentage.new(year_hash: { strategy: "constant_percentage", withdrawal_percentage: 0.1, min_withdrawal: 1000, max_withdrawal: 5000 }, year_num: 1).withdrawal(wealth_basic)
+    assert_equal 0, wealth_basic.total.dollars
+  end
+end
+
+class TestVariablePercentageWithdrawal < Minitest::Test
+  attr_reader :wealth_basic, :wealth_stocks_bonds_50_50, :wealth_stocks_bonds_100_0, :wealth_stocks_bonds_0_100, :wealth_messy_distrubution
+
+  def setup
+    @wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
+    @wealth_stocks_bonds_50_50 = Wealth.new(stocks: 1000, bonds: 1000, cash: 0)
+    @wealth_stocks_bonds_100_0 = Wealth.new(stocks: 1000, bonds: 0, cash: 0)
+    @wealth_stocks_bonds_0_100 = Wealth.new(stocks: 0, bonds: 1000, cash: 0)
+    @wealth_messy_distrubution = Wealth.new(total: 987654321, allocation: [13.27, 86.73, 0])
+  end
+
+  def test_pmt
+    test_variables = [
+      { r: 0.0376, n: 60, pmt: 0.04067946 },
+      { r: 0.0376, n: 35, pmt: 0.04996608 },
+      { r: 0.0469, n: 35, pmt: 0.05607271 },
+      { r: 0.0345, n: 80, pmt: 0.03571779 },
+      { r: 0.0345, n: 10, pmt: 0.11593865 }
+    ]
+    test_variables.each do |test_variable|
+      assert_equal test_variable[:pmt], VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal' }, year_num: 1).pmt(test_variable[:r], test_variable[:n]).round(8)
+    end
+  end
+
+  def test_find_rate
+    assert_equal 0.0345, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 60 }, year_num: 1).find_rate(wealth_stocks_bonds_50_50)
+  end
+
+  def test_find_withdrawal_percentage
+    assert_equal 0.04545909, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 60 }, year_num: 1).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
+    assert_equal 0.04799125, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 60 }, year_num: 5).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
+    assert_equal 0.07610550, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 60 }, year_num: 23).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
+    assert_equal 0.04864973, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 20 }, year_num: 1).find_withdrawal_percentage(wealth_stocks_bonds_100_0).round(8)
+    assert_equal 0.14735411, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 20 }, year_num: 72).find_withdrawal_percentage(wealth_stocks_bonds_100_0).round(8)
+    assert_equal 0.03353769, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 20 }, year_num: 31).find_withdrawal_percentage(wealth_messy_distrubution).round(8)
+  end
+
+  def test_withdrawal
+    # TODO
   end
 end
 

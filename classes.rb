@@ -145,6 +145,16 @@ class Wealth
     recalc_total
     return contributed_total_dollars
   end
+
+  def find_allocation(type)
+    temp = nil
+    temp = stocks if type == :stocks
+    temp = bonds if type == :bonds
+    temp = cash if type == :cash
+    raise "Unknown type #{type}" if temp.nil?
+
+    return temp.cents.to_f / total.cents
+  end
 end
 
 # Strategies, create child classes for specific strategies
@@ -170,6 +180,7 @@ class Strategy
       accumulation: Accumulation,
       constant_dollar: ConstantDollar,
       constant_percentage: ConstantPercentage,
+      variable_percentage_withdrawal: VariablePercentageWithdrawal,
       hebeler_autopilot2: HebelerAutopilot2
     }
     strategy_class = strategy_class_mapping[strategy_name.to_sym]
@@ -182,8 +193,8 @@ class Strategy
     # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
     year_objs = []
     prior_year = nil
-    year_hashes.each do |year_hash|
-      year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash, prior_year)
+    year_hashes.each_with_index do |year_hash, ii|
+      year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash: year_hash, prior_year: prior_year, year_num: ii + 1)
       # puts "year_obj: #{year_obj.inspect}"
       year_objs.append(year_obj)
       prior_year = year_obj
@@ -193,24 +204,26 @@ class Strategy
 end
 
 class YearStrategy
-  attr_accessor :strategy, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
+  attr_accessor :strategy, :year_num, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
 
-  def self.get_arg_value(year_hash, prior_year, arg_name, required = true)
+  def self.get_arg_value(year_hash:, prior_year:, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
     return prior_year.send(arg_name) if year_hash[arg_name] == 'same' && !prior_year.nil?
     return year_hash[arg_name] unless year_hash[arg_name].nil?
     return prior_year.send(arg_name) unless prior_year.nil?
+    return default unless default.nil?
 
     puts "Warning: Cannot find value for #{arg_name}" if required
     return nil
   end
 
-  def initialize(year_hash, prior_year = nil)
-    @strategy = self.class.get_arg_value(year_hash, prior_year, :strategy)
-    @additional_income = self.class.get_arg_value(year_hash, prior_year, :additional_income, false)
-    @additional_spend = self.class.get_arg_value(year_hash, prior_year, :additional_spend, false)
-    @min_withdrawal = self.class.get_arg_value(year_hash, prior_year, :min_withdrawal, false)
-    @max_withdrawal = self.class.get_arg_value(year_hash, prior_year, :max_withdrawal, false)
+  def initialize(year_hash:, year_num:, prior_year: nil)
+    @strategy = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :strategy)
+    @year_num = year_num
+    @additional_income = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :additional_income, required: false)
+    @additional_spend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :additional_spend, required: false)
+    @min_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :min_withdrawal, required: false)
+    @max_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :max_withdrawal, required: false)
   end
 
   def check_withdrawal_request(wealth, withdrawal_request)
@@ -223,14 +236,18 @@ class YearStrategy
     # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
     raise "Method withdrawal not implemented on class `#{self.class}`"
   end
+
+  def pmt
+    # Several strategies use the PMT formula, but it may be easier to just put the exact version each uses in its own class rather than try to code a generic version
+  end
 end
 
 class Accumulation < YearStrategy
   attr_accessor :contribution_amount
 
-  def initialize(year_hash, prior_year = nil)
-    super(year_hash)
-    @contribution_amount = self.class.get_arg_value(year_hash, prior_year, :contribution_amount)
+  def initialize(year_hash:, year_num:, prior_year: nil)
+    super
+    @contribution_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :contribution_amount)
   end
 
   def withdrawal(wealth)
@@ -244,9 +261,9 @@ end
 class ConstantDollar < YearStrategy
   attr_accessor :withdrawal_amount
 
-  def initialize(year_hash, prior_year = nil)
-    super(year_hash)
-    @withdrawal_amount = self.class.get_arg_value(year_hash, prior_year, :withdrawal_amount)
+  def initialize(year_hash:, year_num:, prior_year: nil)
+    super
+    @withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_amount)
   end
 
   def withdrawal(wealth)
@@ -260,13 +277,13 @@ end
 class ConstantPercentage < YearStrategy
   attr_accessor :withdrawal_percentage
 
-  def initialize(year_hash, prior_year = nil)
-    super(year_hash)
-    @withdrawal_percentage = self.class.get_arg_value(year_hash, prior_year, :withdrawal_percentage)
+  def initialize(year_hash:, year_num:, prior_year: nil)
+    super
+    @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_percentage) / 100.0
   end
 
   def withdrawal(wealth)
-    withdrawal_request = wealth.total.dollars * withdrawal_percentage / 100.0
+    withdrawal_request = wealth.total.dollars * withdrawal_percentage
     withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
     withdrawn_amount = wealth.withdrawal(withdrawal_request)
     # puts "Withdrawing #{withdrawn_amount}"
@@ -274,12 +291,72 @@ class ConstantPercentage < YearStrategy
   end
 end
 
+# TODO: Should this inherit from ConstantPercentage?
+class VariablePercentageWithdrawal < YearStrategy
+  attr_accessor :stocks_growth_trend, :bonds_growth_trend, :age_at_start, :age_at_end
+
+  def initialize(year_hash:, year_num:, prior_year: nil)
+    super
+    # Some variables we may want:
+    # age_at_end, 100 by default
+    # birth_year and retirement_year, or age_at_start
+    # bonds_growth_trend, stocks_growth_trend, (1.9 and 5.0 by default)
+    # future_value, default to 0
+    # max_percentage, min_percentage
+
+    @age_at_end = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_at_end, default: 100)
+    @age_at_start = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_at_start, default: 50)
+    @bonds_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :bonds_growth_trend, default: 1.9) / 100.0
+    @stocks_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :stocks_growth_trend, default: 5.0) / 100.0
+    @future_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :future_value, default: 0)
+  end
+
+  def find_rate(wealth)
+    stocks_pct = wealth.find_allocation(:stocks)
+    bonds_pct = wealth.find_allocation(:bonds)
+    # TODO: Is this just the stocks/bonds split, or is cash considered too?
+    # puts "stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}"
+    return (stocks_pct * stocks_growth_trend) + (bonds_pct * bonds_growth_trend)
+  end
+
+  def current_age
+    # TODO: What age are you in year 1?
+    age_at_start + year_num
+  end
+
+  def remaining_years
+    age_at_end - current_age
+  end
+
+  # Several strategies use the PMT formula, but it may be easier to just put the exact version each uses in its own class rather than try to code a generic version
+  def pmt(rate, num_payments)
+    return rate * (1 + rate)**(num_payments - 1) / ((1 + rate)**num_payments - 1)
+  end
+
+  def find_withdrawal_percentage(wealth)
+    rate = find_rate(wealth)
+    num_payments = remaining_years
+    withdrawal_percentage = pmt(rate, num_payments)
+    # puts "rate: #{rate}, num_payments: #{num_payments}, withdrawal_percentage: #{withdrawal_percentage}"
+    return withdrawal_percentage
+  end
+
+  def withdrawal(wealth)
+    withdrawal_percentage = find_withdrawal_percentage(wealth)
+    withdrawal_request = wealth.total.dollars * withdrawal_percentage
+    withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
+    withdrawn_amount = wealth.withdrawal(withdrawal_request)
+    puts "Withdrawing #{withdrawn_amount}"
+    return withdrawn_amount
+  end
+end
+
 class HebelerAutopilot2 < YearStrategy
   attr_accessor :first_year_withdrawal_percent, :prior_year_percent
 
-  def initialize(year_hash, prior_year = nil)
-    super(year_hash)
-    @first_year_withdrawal_percent = self.class.get_arg_value(year_hash, prior_year, :first_year_withdrawal_percent)
-    @prior_year_percent = self.class.get_arg_value(year_hash, prior_year, :prior_year_percent)
+  def initialize(year_hash:, year_num:, prior_year: nil)
+    super
+    @first_year_withdrawal_percent = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :first_year_withdrawal_percent)
+    @prior_year_percent = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :prior_year_percent)
   end
 end
