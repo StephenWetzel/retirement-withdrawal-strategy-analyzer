@@ -170,7 +170,19 @@ class TestVariablePercentageWithdrawal < Minitest::Test
   end
 
   def test_withdrawal
-    # TODO
+    wealth = Wealth.new(stocks: 1000, bonds: 0, cash: 0)
+    assert_equal 123.34, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 70, age_at_end: 80 }, year_num: 0).withdrawal(wealth).round(8)
+    wealth = Wealth.new(stocks: 799.21, bonds: 0, cash: 0)
+    assert_equal 107.09, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 70, age_at_end: 80 }, year_num: 1).withdrawal(wealth).round(8)
+    wealth = Wealth.new(stocks: 153.67, bonds: 0, cash: 0)
+    assert_equal 78.71, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 70, age_at_end: 80 }, year_num: 8).withdrawal(wealth).round(8)
+
+    wealth = Wealth.new(total: 1000, allocation: [70, 30, 0])
+    assert_equal 118.88, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 70, age_at_end: 80 }, year_num: 0).withdrawal(wealth).round(8)
+    wealth = Wealth.new(total: 865.68, allocation: [70, 30, 0])
+    assert_equal 112.23, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 70, age_at_end: 80 }, year_num: 1).withdrawal(wealth).round(8)
+    wealth = Wealth.new(total: 187.17, allocation: [70, 30, 0])
+    assert_equal 95.45, VariablePercentageWithdrawal.new(year_hash: { strategy: 'variable_percentage_withdrawal', age_at_start: 70, age_at_end: 80 }, year_num: 8).withdrawal(wealth).round(8)
   end
 end
 
