@@ -157,6 +157,30 @@ class Wealth
   end
 end
 
+# Stores the result from a single retirement run, starting at a year and proceeding for however long the retirement is
+class Result
+  attr_accessor :strategy, :simulation_pattern
+
+  def initialize(strategy:, simulation_pattern:, options:)
+    @strategy = strategy
+    @simulation_pattern = simulation_pattern
+    @options = options
+    # TODO: We need to store the data to reproduce this run, that could be starting year for the historical runs, but would have to be something like all years for random_years patterns
+    # For random values, it'd just have to be every interest rate for every year, so maybe we should just store that for all of them
+    @rates = [] # example: {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02}
+    @withdrawals = [] # Don't need to, but should do a hash still
+    @wealths = [] # Don't need to, but should do a hash still
+
+    # Results we want to capture
+    # min/max withdrawal, hit 0?, unable to meet min limit?, end/start total value ratio, mean/median spending
+
+  end
+
+  def store_row_in_rates(row, year_num)
+    rates.append({ year_num: year_num, year: row[:year], stock_real_return: row[:stock_real_return], bonds_real_return: row[:bonds_real_return], inflation_rate: row[:inflation_rate] })
+  end
+end
+
 # Strategies, create child classes for specific strategies
 class Strategy
   attr_accessor :years, :description
