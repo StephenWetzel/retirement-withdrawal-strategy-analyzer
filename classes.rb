@@ -4,6 +4,23 @@
 require 'json'
 require 'optparse'
 require 'csv'
+require 'digest'
+
+module ArrayStats
+  # TODO: Test
+  refine Array do
+    def median
+      return nil if empty?
+      sorted = sort
+      (sorted[(length - 1) / 2] + sorted[length / 2]) / 2.0
+    end
+
+    def mean
+      return nil if empty?
+      sum.to_f / size
+    end
+  end
+end
 
 # I have 4 options for dealing with money:
 # 1. Use floats
@@ -159,7 +176,8 @@ end
 
 # Stores the result from a single retirement run, starting at a year and proceeding for however long the retirement is
 class Result
-  attr_accessor :strategy, :simulation_pattern
+  using ArrayStats
+  attr_accessor :strategy, :simulation_pattern, :options, :years
 
   def initialize(strategy:, simulation_pattern:, options:)
     @strategy = strategy
@@ -171,9 +189,20 @@ class Result
     @withdrawals = [] # Don't need to, but should do a hash still
     @wealths = [] # Don't need to, but should do a hash still
 
+    # Instead of those 3 could just do one array of hashes:
+    @years = [] # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
+
     # Results we want to capture
     # min/max withdrawal, hit 0?, unable to meet min limit?, end/start total value ratio, mean/median spending
+  end
 
+  def stats
+    ending_wealths = years.map { |y| y[:ending_wealth] }
+    withdrawals = years.map { |y| y[:withdrawal] }
+    # TODO: Add num of years at min/max
+    stats_hash = { min_wealth: ending_wealths.min, max_wealth: ending_wealths.max, mean_wealth: ending_wealths.mean.round(2), median_wealth: ending_wealths.median.round(2) }
+    stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
+    return stats_hash
   end
 
   def store_row_in_rates(row, year_num)
@@ -189,6 +218,7 @@ class Strategy
     strat = JSON.parse(json, symbolize_names: true)
     @years = self.class.convert_years(strat[:years])
     @description = strat[:description]
+    find_strategy_hash
   end
 
   def get_year(year_num)
@@ -197,7 +227,33 @@ class Strategy
     return @years[year_num - 1]
   end
 
+  def find_strategy_hash
+    # Find hash
+    # Check hash if present, and if they mismatch, create a new file and warn
+    # Save hash to file if not already present
+    # TODO: Convert to full alphanumeric space
+    return (Digest::SHA256.hexdigest significant_properties.to_s)[0..9]
+  end
+
   private
+
+  def significant_properties
+    # Strip out all comments and descriptions, return a concatenated string of all the significant properties of this object
+    properties = {}
+    properties.merge!(
+      {
+        years:
+          years.map do |year|
+            year.instance_variables.map do |variable|
+              # Do these need to be sorted?
+              year.instance_variable_get(variable)
+            end
+          end
+      }
+    )
+    return properties
+  end
+
 
   def self.get_strategy_class(strategy_name)
     strategy_class_mapping = {
@@ -370,7 +426,7 @@ class VariablePercentageWithdrawal < YearStrategy
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
     withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    puts "Withdrawing #{withdrawn_amount}"
+    # puts "Withdrawing #{withdrawn_amount}"
     return withdrawn_amount
   end
 end

@@ -5,6 +5,7 @@ require 'json'
 require 'optparse'
 require 'csv'
 require './classes'
+using ArrayStats
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
 OptionParser.new do |opts|
@@ -21,7 +22,7 @@ OptionParser.new do |opts|
 end.parse!
 # TODO: Validate options
 
-puts "allocation: #{options[:allocation]}, stocks: #{options[:allocation][0]}"
+# puts "allocation: #{options[:allocation]}, stocks: #{options[:allocation][0]}"
 
 def load_strategies(load_path)
   strategies = []
@@ -43,40 +44,72 @@ def load_strategy(file_to_load)
   # strat = JSON.parse(File.read(file_to_load), symbolize_names: true)
   strat = Strategy.new(File.read(file_to_load))
   return strat
-  # Find hash
-  # Check hash if present, and if they mismatch, create a new file and warn
-  # Save hash to file if not already present
 end
 
-def find_strat_hash(strategy)
-  # Strip away white space and comments and desc, and text, and find hash, return 8 char string
-end
+# def find_strat_hash(strategy)
+#   # Strip away white space and comments and desc, and text, and find hash, return 8 char string
+# end
 
 def load_market_data
   return CSV.read('historical_market_data.csv', headers: true, header_converters: :symbol, converters: %i[integer float])
   # TODO: warn if not found
 end
 
+def display_result_hashes(result_hashes)
+  result_hashes.each do |strategy_hash, results|
+    result_string = "Results for strategy: #{results.first.strategy.get_year(1).strategy} (#{strategy_hash}) - "
+    # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
+    # TODO: Combine all these maps/selects into one loop
+    num_zero_runs = results.select { |result| result.stats[:min_wealth] <= 0 }.count
+    median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth] }.median * 100)
+    median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth] }.median * 100)
+    median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal] }.median * 100)
+    result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, median_withdrawal: #{median_withdrawal}"
+    # TODO: Pretty print dollars, use Money class? Padding/alignment
+    puts result_string
+  end
+end
+
+def display_full_results(results)
+  puts "Found #{results.count} results"
+  current_strategy = nil
+  results.each do |result|
+    puts "Results for strategy: #{result.strategy.get_year(1).strategy} (#{result.strategy.find_strategy_hash})" if current_strategy != result.strategy
+    puts result.stats
+    current_strategy = result.strategy
+  end
+end
+
 def simulate(options)
   # Look at options[:simulation_pattern] to determine what we're doing
   # Loop over years
+  results = []
+  result_hashes = Hash.new { |h, k| h[k] = [] }
   strategies = load_strategies(options[:strategy_path])
-  puts "strategies: #{strategies}"
+  puts "Options: #{options}" # TODO: Pretty print dollars
+  # puts "strategies: #{strategies}"
   strategies.each do |strategy|
-    puts "Testing strategy #{strategy.get_year(1).strategy}"
+    # puts "Testing strategy #{strategy.get_year(1).strategy}"
+    # TODO: patterns normal, wrap, reverse, random years, random values
+    # TODO: allow min/max year used, blocklist of ignored years
     if options[:simulation_pattern] == 'normal'
       puts "Not implemented"
     elsif options[:simulation_pattern] == 'normal_with_wrap'
-      simulate_years(wrap: true, direction: :forward, strategy: strategy, options: options)
+      strategy_results = simulate_years(wrap: true, direction: :forward, strategy: strategy, options: options)
+      results += strategy_results
+      result_hashes[strategy.find_strategy_hash] = strategy_results
     else
       raise "Unknown simulation pattern #{options[:simulation_pattern]}"
     end
   end
+  # display_full_results(results)
+  display_result_hashes(result_hashes)
 end
 
 def simulate_years(strategy:, options:, wrap: false, direction: :forward)
   years = options[:years_to_simulate]
   simulation_number = 0
+  results_for_this_strategy = []
   historical_data = load_market_data
   if direction == :forward
     starting_years = historical_data.each.to_a
@@ -84,19 +117,36 @@ def simulate_years(strategy:, options:, wrap: false, direction: :forward)
     starting_years = historical_data.reverse_each.to_a
   end
   starting_years.each_with_index do |starting_year, ii|
+    # A retirement run
     simulation_number += 1
+    result = Result.new(strategy: strategy, simulation_pattern: 'todo', options: options)
     wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
-    puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
+    # puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
     simulation_years = starting_years[ii, years]
     next if simulation_years.count < years && !wrap
     simulation_years += starting_years.first(years - simulation_years.count) if simulation_years.count < years && wrap
     simulation_years.each_with_index do |simulation_year, sim_year_index|
-      strategy.get_year(sim_year_index + 1).withdrawal(wealth)
+      # A single year in this retirement run
+      # TODO: Is this 0 indexed?
+      result.years[sim_year_index] = {
+        year: simulation_year[:year],
+        year_num: sim_year_index,
+        starting_wealth: wealth.total.dollars,
+        stock_real_return: simulation_year[:stock_real_return],
+        bonds_real_return: simulation_year[:bonds_real_return],
+        inflation_rate: simulation_year[:inflation_rate]
+      }
+      # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
+      withdrawal_amount = strategy.get_year(sim_year_index + 1).withdrawal(wealth)
       wealth.simulate_returns(simulation_year)
       wealth.rebalance(options[:allocation])
+      result.years[sim_year_index][:withdrawal] = withdrawal_amount
+      result.years[sim_year_index][:ending_wealth] = wealth.total.dollars
     end
+    results_for_this_strategy.append(result)
     # puts simulation_years.map{|r| r[:year]}.join(', ')
   end
+  return results_for_this_strategy
 end
 
 simulate(options)
