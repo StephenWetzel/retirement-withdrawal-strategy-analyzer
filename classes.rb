@@ -53,6 +53,7 @@ class Money
 
   def to_s
     # TODO: Is this really the best way to do this?
+    # TODO: Option to display only whole dollars
     "$#{format('%.2f', dollars).reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse}"
   end
 end
@@ -174,6 +175,47 @@ class Wealth
   end
 end
 
+# A collection of Result objects
+class Results
+  using ArrayStats
+  attr_accessor :result_hashes, :options
+
+  def initialize(options)
+    @options = options
+    @result_hashes = Hash.new { |h, k| h[k] = [] }
+  end
+
+  def add_result(strategy, results_for_this_strategy)
+    result_hashes[strategy.find_strategy_hash] = results_for_this_strategy
+  end
+
+  # TODO: Display full results, with arg flag option
+  # Three levels of detail: summary of each strat, every starting year run, or every single sim year
+
+  def display_result_hashes
+    result_hashes.each do |strategy_hash, results|
+      # result_string = "Results for strategy: #{results.first.strategy.get_year(1).strategy_name} (#{strategy_hash}) - "
+      result_string = "Results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash}) - "
+      # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
+      # TODO: Combine all these maps/selects into one loop
+      num_zero_runs = results.select { |result| result.stats[:min_wealth] <= 0 }.count
+      median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth] }.median * 100)
+      median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth] }.median * 100)
+      median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal] }.median * 100)
+      result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, median_withdrawal: #{median_withdrawal}"
+      # TODO: Pretty print dollars, use Money class? Padding/alignment
+      puts result_string
+    end
+  end
+
+  def display_full_year_details
+    result_hashes.each do |strategy_hash, results|
+      puts "Results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash})"
+      results.each &:display_all_years
+    end
+  end
+end
+
 # Stores the result from a single retirement run, starting at a year and proceeding for however long the retirement is
 class Result
   using ArrayStats
@@ -185,9 +227,9 @@ class Result
     @options = options
     # TODO: We need to store the data to reproduce this run, that could be starting year for the historical runs, but would have to be something like all years for random_years patterns
     # For random values, it'd just have to be every interest rate for every year, so maybe we should just store that for all of them
-    @rates = [] # example: {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02}
-    @withdrawals = [] # Don't need to, but should do a hash still
-    @wealths = [] # Don't need to, but should do a hash still
+    # @rates = [] # example: {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02}
+    # @withdrawals = [] # Don't need to, but should do a hash still
+    # @wealths = [] # Don't need to, but should do a hash still
 
     # Instead of those 3 could just do one array of hashes:
     @years = [] # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
@@ -200,6 +242,7 @@ class Result
     ending_wealths = years.map { |y| y[:ending_wealth] }
     withdrawals = years.map { |y| y[:withdrawal] }
     # TODO: Add num of years at min/max
+    # TODO: min_wealth Should only consider start of year value, not end of year, some strategies intentionally go to 0 at end
     stats_hash = { min_wealth: ending_wealths.min, max_wealth: ending_wealths.max, mean_wealth: ending_wealths.mean.round(2), median_wealth: ending_wealths.median.round(2) }
     stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
     return stats_hash
@@ -208,23 +251,30 @@ class Result
   def store_row_in_rates(row, year_num)
     rates.append({ year_num: year_num, year: row[:year], stock_real_return: row[:stock_real_return], bonds_real_return: row[:bonds_real_return], inflation_rate: row[:inflation_rate] })
   end
+
+  def display_all_years
+    puts "\nRun starting at #{years.first[:year]}"
+    years.each do |year|
+      puts "Year #{year[:year]} - Starting Wealth: #{year[:starting_wealth]}, Withdrawal: #{year[:withdrawal]}, Ending Wealth: #{year[:ending_wealth]}"
+    end
+  end
 end
 
 # Strategies, create child classes for specific strategies
 class Strategy
   attr_accessor :years, :description
 
-  def initialize(json)
+  def initialize(json, options)
     strat = JSON.parse(json, symbolize_names: true)
-    @years = self.class.convert_years(strat[:years])
+    @years = self.class.convert_years(strat[:years], options)
     @description = strat[:description]
     find_strategy_hash
   end
 
   def get_year(year_num)
     # TODO: Replace 'same' values with last actual value, on file load
-    return @years.last if year_num > @years.count
-    return @years[year_num - 1]
+    return years.last if year_num > @years.count
+    return years[year_num - 1]
   end
 
   def find_strategy_hash
@@ -233,6 +283,40 @@ class Strategy
     # Save hash to file if not already present
     # TODO: Convert to full alphanumeric space
     return (Digest::SHA256.hexdigest significant_properties.to_s)[0..9]
+  end
+
+  def strategy_name_hashes
+    # Get a list of all the strategies used, and for how many years
+    # return years.map &:strategy_name
+    @strategy_name_hashes ||= begin
+      strategy_name_hashes = []
+      current_strategy_name = nil
+      years_count = 1
+      years.each do |year|
+        if current_strategy_name && year.strategy_name != current_strategy_name
+          strategy_name_hashes.append({ strategy_name: current_strategy_name, years: years_count })
+          years_count = 1
+        end
+        years_count += 1
+        current_strategy_name = year.strategy_name
+      end
+      # Should we do infinity or something for these years since their unlimited?
+      strategy_name_hashes.append({ strategy_name: current_strategy_name, years: years_count })
+      strategy_name_hashes
+    end
+  end
+
+  def display_strategy_names
+    displayed_names = ""
+    # TODO: Special code if there is only 1
+    strategy_name_hashes.each_with_index do |strategy_name_hash, ii|
+      if ii == 0
+        displayed_names += "#{strategy_name_hash[:strategy_name]} (#{strategy_name_hash[:years]})"
+      else
+        displayed_names += ", #{strategy_name_hash[:strategy_name]} (#{strategy_name_hash[:years]})"
+      end
+    end
+    return displayed_names
   end
 
   private
@@ -269,22 +353,35 @@ class Strategy
     return strategy_class
   end
 
-  def self.convert_years(year_hashes)
+  def self.convert_years(year_hashes, options)
     # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
     year_objs = []
-    prior_year = nil
-    year_hashes.each_with_index do |year_hash, ii|
-      year_obj = get_strategy_class(year_hash[:strategy]).new(year_hash: year_hash, prior_year: prior_year, year_num: ii + 1)
-      # puts "year_obj: #{year_obj.inspect}"
+    prior_year_obj = nil
+    prior_year_hash = nil
+
+    (1..options[:years_to_simulate]).each do |year_num|
+      idx = year_num - 1
+      age = options[:age_at_start] + idx
+      years_remaining = options[:years_to_simulate] - idx
+      year_hash = year_hashes[idx] || prior_year_hash
+      year_obj = get_strategy_class(year_hash[:strategy_name]).new(year_hash: year_hash, prior_year: prior_year_obj, year_num: year_num, age: age, years_remaining: years_remaining)
       year_objs.append(year_obj)
-      prior_year = year_obj
+      prior_year_hash = year_hash
+      prior_year_obj = year_obj
     end
+
+    # year_hashes.each_with_index do |year_hash, ii|
+    #   year_obj = get_strategy_class(year_hash[:strategy_name]).new(year_hash: year_hash, prior_year: prior_year, year_num: ii + 1)
+    #   # puts "year_obj: #{year_obj.inspect}"
+    #   year_objs.append(year_obj)
+    #   prior_year = year_obj
+    # end
     return year_objs
   end
 end
 
 class YearStrategy
-  attr_accessor :strategy, :year_num, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
+  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
 
   def self.get_arg_value(year_hash:, prior_year:, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
@@ -297,9 +394,11 @@ class YearStrategy
     return nil
   end
 
-  def initialize(year_hash:, year_num:, prior_year: nil)
-    @strategy = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :strategy)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+    @strategy_name = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :strategy_name)
     @year_num = year_num
+    @age = age
+    @years_remaining = years_remaining
     @additional_income = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :additional_income, required: false)
     @additional_spend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :additional_spend, required: false)
     @min_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :min_withdrawal, required: false)
@@ -325,7 +424,7 @@ end
 class Accumulation < YearStrategy
   attr_accessor :contribution_amount
 
-  def initialize(year_hash:, year_num:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
     super
     @contribution_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :contribution_amount)
   end
@@ -341,7 +440,7 @@ end
 class ConstantDollar < YearStrategy
   attr_accessor :withdrawal_amount
 
-  def initialize(year_hash:, year_num:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
     super
     @withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_amount)
   end
@@ -357,7 +456,7 @@ end
 class ConstantPercentage < YearStrategy
   attr_accessor :withdrawal_percentage
 
-  def initialize(year_hash:, year_num:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
     super
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_percentage) / 100.0
   end
@@ -373,9 +472,9 @@ end
 
 # TODO: Should this inherit from ConstantPercentage?
 class VariablePercentageWithdrawal < YearStrategy
-  attr_accessor :stocks_growth_trend, :bonds_growth_trend, :age_at_start, :age_at_end
+  attr_accessor :stocks_growth_trend, :bonds_growth_trend, :future_value
 
-  def initialize(year_hash:, year_num:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
     super
     # Some variables we may want:
     # age_at_end, 100 by default
@@ -384,10 +483,10 @@ class VariablePercentageWithdrawal < YearStrategy
     # future_value, default to 0
     # max_percentage, min_percentage
 
-    @age_at_end = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_at_end, default: 100)
-    @age_at_start = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_at_start, default: 50)
-    @bonds_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :bonds_growth_trend, default: 1.9) / 100.0
-    @stocks_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :stocks_growth_trend, default: 5.0) / 100.0
+    # @age_at_end = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_at_end, default: 100)
+    # @age_at_start = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_at_start, default: 50)
+    @bonds_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :bonds_growth_trend, default: 0.019) # TODO: Figure out how to support 1.9 vs 0.019 in the json
+    @stocks_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :stocks_growth_trend, default: 0.050)
     @future_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :future_value, default: 0)
   end
 
@@ -395,7 +494,7 @@ class VariablePercentageWithdrawal < YearStrategy
     stocks_pct = wealth.find_allocation(:stocks)
     bonds_pct = wealth.find_allocation(:bonds)
     # TODO: Is this just the stocks/bonds split, or is cash considered too?
-    # puts "stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}"
+    # puts "stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}, stocks_growth_trend: #{stocks_growth_trend}, bonds_growth_trend: #{bonds_growth_trend}"
     return (stocks_pct * stocks_growth_trend) + (bonds_pct * bonds_growth_trend)
   end
 
@@ -405,7 +504,8 @@ class VariablePercentageWithdrawal < YearStrategy
   end
 
   def remaining_years
-    age_at_end - current_age
+    # age_at_end - current_age
+    years_remaining
   end
 
   # Several strategies use the PMT formula, but it may be easier to just put the exact version each uses in its own class rather than try to code a generic version
@@ -434,7 +534,7 @@ end
 class HebelerAutopilot2 < YearStrategy
   attr_accessor :first_year_withdrawal_percent, :prior_year_percent
 
-  def initialize(year_hash:, year_num:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
     super
     @first_year_withdrawal_percent = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :first_year_withdrawal_percent)
     @prior_year_percent = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :prior_year_percent)
