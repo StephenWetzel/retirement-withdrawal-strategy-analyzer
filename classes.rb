@@ -192,10 +192,11 @@ class Results
   # TODO: Display full results, with arg flag option
   # Three levels of detail: summary of each strat, every starting year run, or every single sim year
 
-  def display_result_hashes
+  def display_strategy_summary
+    # A summary of each strategy
     result_hashes.each do |strategy_hash, results|
       # result_string = "Results for strategy: #{results.first.strategy.get_year(1).strategy_name} (#{strategy_hash}) - "
-      result_string = "Results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash}) - "
+      result_string = "\nSummary results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash}) - "
       # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
       # TODO: Combine all these maps/selects into one loop
       num_zero_runs = results.select { |result| result.stats[:min_wealth] <= 0 }.count
@@ -208,9 +209,20 @@ class Results
     end
   end
 
-  def display_full_year_details
+  def display_runs
+    # Results of every run (starting year)
     result_hashes.each do |strategy_hash, results|
-      puts "Results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash})"
+      puts "\nResults for every run in strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash})"
+      results.each do |result|
+        puts "#{result.years.first[:year]} #{result.stats}"
+      end
+    end
+  end
+
+  def display_full_year_details
+    # Full details of every simulation year
+    result_hashes.each do |strategy_hash, results|
+      puts "\nResults for all simulation years in strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash})"
       results.each &:display_all_years
     end
   end
@@ -318,6 +330,73 @@ class Strategy
     end
     return displayed_names
   end
+
+  def determine_simulation_year_options(options)
+    # return [wrap, direction]
+    if options[:simulation_pattern] == 'normal'
+      return [false, :forward]
+    elsif options[:simulation_pattern] == 'normal_with_wrap'
+      return [true, :forward]
+    elsif options[:simulation_pattern] == 'reverse'
+      return [false, :backwards]
+    elsif options[:simulation_pattern] == 'reverse_with_wrap'
+      return [true, :backwards]
+    else
+      # TODO: forwards and backwards (with and without wrap), random years, random values
+      raise "Unknown simulation pattern #{options[:simulation_pattern]}"
+    end
+  end
+
+  def simulate_years(options)
+    wrap, direction = determine_simulation_year_options(options)
+
+    # TODO: Move to method on strategy that just takes in options and decides the pattern
+    years_to_simulate = options[:years_to_simulate]
+    simulation_number = 0
+    results_for_this_strategy = []
+    historical_data = load_market_data
+    if direction == :forward
+      historical_years = historical_data.each.to_a
+    elsif direction == :backwards
+      historical_years = historical_data.reverse_each.to_a
+    end
+
+    puts "simulate_years"
+    historical_years.each_with_index do |starting_year, ii|
+      next if options[:start_years] && !options[:start_years].include?(starting_year[:year])
+      # A retirement run
+      simulation_number += 1
+      result = Result.new(strategy: self, simulation_pattern: 'todo', options: options)
+      wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
+      puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
+      simulation_years = historical_years[ii, years_to_simulate]
+      next if simulation_years.count < years_to_simulate && !wrap
+      simulation_years += historical_years.first(years_to_simulate - simulation_years.count) if simulation_years.count < years_to_simulate && wrap
+      simulation_years.each_with_index do |simulation_year, sim_year_index|
+        # A single year in this retirement run
+        # TODO: Is this 0 indexed?
+        result.years[sim_year_index] = {
+          year: simulation_year[:year],
+          year_num: sim_year_index,
+          starting_wealth: wealth.total.dollars,
+          stock_real_return: simulation_year[:stock_real_return],
+          bonds_real_return: simulation_year[:bonds_real_return],
+          inflation_rate: simulation_year[:inflation_rate]
+        }
+        # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
+        withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth)
+        wealth.simulate_returns(simulation_year)
+        wealth.rebalance(options[:allocation])
+        result.years[sim_year_index][:withdrawal] = withdrawal_amount
+        result.years[sim_year_index][:ending_wealth] = wealth.total.dollars
+      end
+      results_for_this_strategy.append(result)
+      # puts simulation_years.map{|r| r[:year]}.join(', ')
+    end
+    return results_for_this_strategy
+  end
+
+
 
   private
 
