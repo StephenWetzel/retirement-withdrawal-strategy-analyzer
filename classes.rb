@@ -29,7 +29,12 @@ end
 # 4. Create my own simple class
 # 1 has rounding errors, 2 also has rounding errors after doing float math, 3 I'm trying to avoid requiring additional gems, so I'm left with 4
 class Money
+  @display_cents = true
   attr_accessor :value
+
+  class << self
+    attr_accessor :display_cents
+  end
 
   def initialize(value = 0)
     @value = value
@@ -53,8 +58,8 @@ class Money
 
   def to_s
     # TODO: Is this really the best way to do this?
-    # TODO: Option to display only whole dollars
-    "$#{format('%.2f', dollars).reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse}"
+    cents_format = self.class.display_cents ? '%.2f' : '%.0f'
+    "$#{format(cents_format, dollars).reverse.gsub(/(\d{3})(?=\d)/, '\\1,').reverse}"
   end
 end
 

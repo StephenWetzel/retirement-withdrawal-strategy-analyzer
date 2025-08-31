@@ -22,8 +22,11 @@ OptionParser.new do |opts|
   opts.on('--allocation ALLOCATION', Array, 'Portfolio allocation in the form of stocks,bonds,cash as percentages.', 'Example: --allocation 80,15,5') { |y| y.map &:to_f }
   opts.on('--start_years START_YEARS', Array, 'An array of starting years to test.', 'Example: --start_years 1965,1966,1967') { |y| y.map &:to_i }
   opts.on('-r LEVEL', '--results_detail_level LEVEL', Integer, 'What level of detail to display the results')
+  opts.on('--no_cents', TrueClass, 'Flag to suppress the displaying of cents')
 end.parse!(into: options)
 # TODO: Validate options
+
+Money.display_cents = false if options[:no_cents]
 
 def load_strategies(options)
   load_path = options[:strategy_path]
