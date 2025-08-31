@@ -295,4 +295,6 @@ class TestWealth < Minitest::Test
   end
 end
 
+# TODO: ArrayStats
+
 # rubocop:enable Style/NumericLiterals

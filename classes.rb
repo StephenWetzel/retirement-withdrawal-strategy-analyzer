@@ -200,6 +200,7 @@ class Results
       # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
       # TODO: Combine all these maps/selects into one loop
       num_zero_runs = results.select { |result| result.stats[:min_wealth] <= 0 }.count
+      # TODO: This median of medians approach is not the same thing as a median of all sim years
       median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth] }.median * 100)
       median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth] }.median * 100)
       median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal] }.median * 100)
@@ -285,6 +286,7 @@ class Strategy
 
   def get_year(year_num)
     # TODO: Replace 'same' values with last actual value, on file load
+    return nil if year_num <= 0
     return years.last if year_num > @years.count
     return years[year_num - 1]
   end
@@ -361,14 +363,13 @@ class Strategy
       historical_years = historical_data.reverse_each.to_a
     end
 
-    puts "simulate_years"
     historical_years.each_with_index do |starting_year, ii|
       next if options[:start_years] && !options[:start_years].include?(starting_year[:year])
       # A retirement run
       simulation_number += 1
       result = Result.new(strategy: self, simulation_pattern: 'todo', options: options)
       wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
-      puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
+      # puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
       simulation_years = historical_years[ii, years_to_simulate]
       next if simulation_years.count < years_to_simulate && !wrap
       simulation_years += historical_years.first(years_to_simulate - simulation_years.count) if simulation_years.count < years_to_simulate && wrap
@@ -384,7 +385,8 @@ class Strategy
           inflation_rate: simulation_year[:inflation_rate]
         }
         # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
-        withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth)
+        # TODO: What does get_year return for year 0? it should probably be nil
+        withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth, get_year(sim_year_index))
         wealth.simulate_returns(simulation_year)
         wealth.rebalance(options[:allocation])
         result.years[sim_year_index][:withdrawal] = withdrawal_amount
@@ -395,8 +397,6 @@ class Strategy
     end
     return results_for_this_strategy
   end
-
-
 
   private
 
@@ -424,6 +424,7 @@ class Strategy
       constant_dollar: ConstantDollar,
       constant_percentage: ConstantPercentage,
       variable_percentage_withdrawal: VariablePercentageWithdrawal,
+      endowment: Endowment,
       hebeler_autopilot2: HebelerAutopilot2
     }
     strategy_class = strategy_class_mapping[strategy_name.to_sym]
@@ -448,19 +449,12 @@ class Strategy
       prior_year_hash = year_hash
       prior_year_obj = year_obj
     end
-
-    # year_hashes.each_with_index do |year_hash, ii|
-    #   year_obj = get_strategy_class(year_hash[:strategy_name]).new(year_hash: year_hash, prior_year: prior_year, year_num: ii + 1)
-    #   # puts "year_obj: #{year_obj.inspect}"
-    #   year_objs.append(year_obj)
-    #   prior_year = year_obj
-    # end
     return year_objs
   end
 end
 
 class YearStrategy
-  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal
+  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount
 
   def self.get_arg_value(year_hash:, prior_year:, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
@@ -490,6 +484,13 @@ class YearStrategy
     return withdrawal_request
   end
 
+  def make_withdrawal(withdrawal_request, wealth)
+    withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
+    self.withdrawn_amount = wealth.withdrawal(withdrawal_request)
+    # puts "Withdrawing #{withdrawn_amount}"
+    return withdrawn_amount
+  end
+
   def withdrawal(*)
     # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
     raise "Method withdrawal not implemented on class `#{self.class}`"
@@ -508,7 +509,7 @@ class Accumulation < YearStrategy
     @contribution_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :contribution_amount)
   end
 
-  def withdrawal(wealth)
+  def withdrawal(wealth, prior_year)
     return 0 if contribution_amount <= 0 # Should we allow negative amounts here?
     contributed_amount = wealth.contribute(contribution_amount)
     # puts "Contributing #{contributed_amount}"
@@ -517,18 +518,21 @@ class Accumulation < YearStrategy
 end
 
 class ConstantDollar < YearStrategy
-  attr_accessor :withdrawal_amount
+  attr_accessor :amount_to_withdrawal
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
     super
-    @withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_amount)
+    @amount_to_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :amount_to_withdrawal)
   end
 
-  def withdrawal(wealth)
-    withdrawal_request = check_withdrawal_request(wealth, withdrawal_amount)
-    withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    # puts "Withdrawing #{withdrawn_amount}"
-    return withdrawn_amount
+  def withdrawal(wealth, prior_year)
+    withdrawal_request = amount_to_withdrawal
+    return make_withdrawal(withdrawal_request, wealth)
+
+    # withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
+    # withdrawn_amount = wealth.withdrawal(withdrawal_request)
+    # # puts "Withdrawing #{withdrawn_amount}"
+    # return withdrawn_amount
   end
 end
 
@@ -540,12 +544,14 @@ class ConstantPercentage < YearStrategy
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_percentage) / 100.0
   end
 
-  def withdrawal(wealth)
+  def withdrawal(wealth, prior_year)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
-    withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
-    withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    # puts "Withdrawing #{withdrawn_amount}"
-    return withdrawn_amount
+    return make_withdrawal(withdrawal_request, wealth)
+
+    # withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
+    # withdrawn_amount = wealth.withdrawal(withdrawal_request)
+    # # puts "Withdrawing #{withdrawn_amount}"
+    # return withdrawn_amount
   end
 end
 
@@ -577,10 +583,10 @@ class VariablePercentageWithdrawal < YearStrategy
     return (stocks_pct * stocks_growth_trend) + (bonds_pct * bonds_growth_trend)
   end
 
-  def current_age
-    # TODO: What age are you in year 1?
-    age_at_start + year_num
-  end
+  # def current_age
+  #   # TODO: What age are you in year 1?
+  #   age_at_start + year_num
+  # end
 
   def remaining_years
     # age_at_end - current_age
@@ -600,15 +606,39 @@ class VariablePercentageWithdrawal < YearStrategy
     return withdrawal_percentage
   end
 
-  def withdrawal(wealth)
+  def withdrawal(wealth, prior_year)
     withdrawal_percentage = find_withdrawal_percentage(wealth)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
-    withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
-    withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    # puts "Withdrawing #{withdrawn_amount}"
-    return withdrawn_amount
+    return make_withdrawal(withdrawal_request, wealth)
+
+    # withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
+    # withdrawn_amount = wealth.withdrawal(withdrawal_request)
+    # # puts "Withdrawing #{withdrawn_amount}"
+    # return withdrawn_amount
   end
 end
+
+class Endowment < YearStrategy
+  attr_accessor :withdrawal_percentage, :portfolio_value_weight, :portfolio_value_percentage, :previous_year_weight
+
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+    super
+    @portfolio_value_weight = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :portfolio_value_weight, default: 0.3)
+    @portfolio_value_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :portfolio_value_percentage, default: 0.05)
+    @previous_year_weight = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :previous_year_weight, default: 0.7)
+  end
+
+  def withdrawal(wealth, prior_year)
+    withdrawal_request = if prior_year.nil? || prior_year.withdrawn_amount.nil?
+                           wealth.total.dollars * portfolio_value_percentage
+                         else
+                           (portfolio_value_weight * (portfolio_value_percentage * wealth.total.dollars)) + (previous_year_weight * prior_year.withdrawn_amount)
+                         end
+
+    return make_withdrawal(withdrawal_request, wealth)
+  end
+end
+
 
 class HebelerAutopilot2 < YearStrategy
   attr_accessor :first_year_withdrawal_percent, :prior_year_percent
