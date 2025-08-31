@@ -22,6 +22,12 @@ module ArrayStats
   end
 end
 
+module TextHelper
+  def find_format_string(input)
+    "%#{input.to_s.length}s"
+  end
+end
+
 # I have 4 options for dealing with money:
 # 1. Use floats
 # 2. Use Int cents
@@ -37,7 +43,7 @@ class Money
   end
 
   def initialize(value = 0)
-    @value = value
+    @value = (value * 100).round
   end
 
   def dollars=(value)
@@ -183,6 +189,7 @@ end
 # A collection of Result objects
 class Results
   using ArrayStats
+  include TextHelper
   attr_accessor :result_hashes, :options
 
   def initialize(options)
@@ -194,33 +201,48 @@ class Results
     result_hashes[strategy.find_strategy_hash] = results_for_this_strategy
   end
 
-  # TODO: Display full results, with arg flag option
-  # Three levels of detail: summary of each strat, every starting year run, or every single sim year
+  def overall_superlatives
+    @overall_superlatives ||= begin
+      superlatives = { overall_max_wealth: 0, overall_min_wealth: Float::INFINITY, overall_max_withdrawal: 0, overall_min_withdrawal: Float::INFINITY }
+      result_hashes.each_value do |results|
+        results.each do |result|
+          superlatives[:overall_max_wealth] = result.stats[:max_wealth].dollars if result.stats[:max_wealth].dollars > superlatives[:overall_max_wealth]
+          superlatives[:overall_min_wealth] = result.stats[:min_wealth].dollars if result.stats[:min_wealth].dollars < superlatives[:overall_min_wealth]
+          superlatives[:overall_max_withdrawal] = result.stats[:max_withdrawal].dollars if result.stats[:max_withdrawal].dollars > superlatives[:overall_max_withdrawal]
+          superlatives[:overall_min_withdrawal] = result.stats[:min_withdrawal].dollars if result.stats[:min_withdrawal].dollars < superlatives[:overall_min_withdrawal]
+        end
+      end
+      superlatives
+    end
+  end
 
   def display_strategy_summary
     # A summary of each strategy
     result_hashes.each do |strategy_hash, results|
-      # result_string = "Results for strategy: #{results.first.strategy.get_year(1).strategy_name} (#{strategy_hash}) - "
       result_string = "\nSummary results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash}) - "
       # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
       # TODO: Combine all these maps/selects into one loop
-      num_zero_runs = results.select { |result| result.stats[:min_wealth] <= 0 }.count
+      num_zero_runs = results.select { |result| result.stats[:min_wealth].dollars <= 0 }.count
       # TODO: This median of medians approach is not the same thing as a median of all sim years
-      median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth] }.median * 100)
-      median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth] }.median * 100)
-      median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal] }.median * 100)
+      median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth].dollars }.median)
+      median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth].dollars }.median)
+      median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal].dollars }.median)
       result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, median_withdrawal: #{median_withdrawal}"
-      # TODO: Pretty print dollars, use Money class? Padding/alignment
       puts result_string
     end
   end
 
   def display_runs
     # Results of every run (starting year)
+    wealth_format = find_format_string(overall_superlatives[:overall_max_wealth])
+    withdrawal_format = find_format_string(overall_superlatives[:overall_max_withdrawal])
     result_hashes.each do |strategy_hash, results|
       puts "\nResults for every run in strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash})"
       results.each do |result|
-        puts "#{result.years.first[:year]} #{result.stats}"
+        output = result.years.first[:year].to_s
+        output += " Wealth - Min: #{format(wealth_format, result.stats[:min_wealth])}, Max: #{format(wealth_format, result.stats[:max_wealth])}, Mean: #{format(wealth_format, result.stats[:mean_wealth])}, Median: #{format(wealth_format, result.stats[:median_wealth])}"
+        output += ", Withdrawals - Min: #{format(withdrawal_format, result.stats[:min_withdrawal])}, Max: #{format(withdrawal_format, result.stats[:max_withdrawal])}, Mean: #{format(withdrawal_format, result.stats[:mean_withdrawal])}, Median: #{format(withdrawal_format, result.stats[:median_withdrawal])}"
+        puts output
       end
     end
   end
@@ -237,6 +259,7 @@ end
 # Stores the result from a single retirement run, starting at a year and proceeding for however long the retirement is
 class Result
   using ArrayStats
+  include TextHelper
   attr_accessor :strategy, :simulation_pattern, :options, :years
 
   def initialize(strategy:, simulation_pattern:, options:)
@@ -245,11 +268,6 @@ class Result
     @options = options
     # TODO: We need to store the data to reproduce this run, that could be starting year for the historical runs, but would have to be something like all years for random_years patterns
     # For random values, it'd just have to be every interest rate for every year, so maybe we should just store that for all of them
-    # @rates = [] # example: {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02}
-    # @withdrawals = [] # Don't need to, but should do a hash still
-    # @wealths = [] # Don't need to, but should do a hash still
-
-    # Instead of those 3 could just do one array of hashes:
     @years = [] # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
 
     # Results we want to capture
@@ -257,13 +275,18 @@ class Result
   end
 
   def stats
-    ending_wealths = years.map { |y| y[:ending_wealth] }
-    withdrawals = years.map { |y| y[:withdrawal] }
-    # TODO: Add num of years at min/max
-    # TODO: min_wealth Should only consider start of year value, not end of year, some strategies intentionally go to 0 at end
-    stats_hash = { min_wealth: ending_wealths.min, max_wealth: ending_wealths.max, mean_wealth: ending_wealths.mean.round(2), median_wealth: ending_wealths.median.round(2) }
-    stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
-    return stats_hash
+    @stats ||= begin
+      ending_wealths = years.map { |y| y[:ending_wealth].dollars }
+      withdrawals = years.map { |y| y[:withdrawal].dollars }
+      # TODO: Add num of years at min/max
+      # TODO: min_wealth Should only consider start of year value, not end of year, some strategies intentionally go to 0 at end
+      # stats_hash = { min_wealth: ending_wealths.min, max_wealth: ending_wealths.max, mean_wealth: ending_wealths.mean.round(2), median_wealth: ending_wealths.median.round(2) }
+      # stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
+
+      stats_hash = { min_wealth: Money.new(ending_wealths.min), max_wealth: Money.new(ending_wealths.max), mean_wealth: Money.new(ending_wealths.mean.round(2)), median_wealth: Money.new(ending_wealths.median.round(2)) }
+      stats_hash.merge!({ min_withdrawal: Money.new(withdrawals.min), max_withdrawal: Money.new(withdrawals.max), mean_withdrawal: Money.new(withdrawals.mean.round(2)), median_withdrawal: Money.new(withdrawals.median.round(2)) })
+      stats_hash
+    end
   end
 
   def store_row_in_rates(row, year_num)
@@ -272,8 +295,11 @@ class Result
 
   def display_all_years
     puts "\nRun starting at #{years.first[:year]}"
+    # TODO: Same spacing for all runs? Can use overall_superlatives on results, have to pass in
+    wealth_format = find_format_string(stats[:max_wealth])
+    withdrawal_format = find_format_string(stats[:max_withdrawal])
     years.each do |year|
-      puts "Year #{year[:year]} - Starting Wealth: #{year[:starting_wealth]}, Withdrawal: #{year[:withdrawal]}, Ending Wealth: #{year[:ending_wealth]}"
+      puts "Year #{year[:year]} - Starting Wealth: #{format(wealth_format, year[:starting_wealth])}, Withdrawal: #{format(withdrawal_format, year[:withdrawal])}, Ending Wealth: #{format(wealth_format, year[:ending_wealth])}"
     end
   end
 end
@@ -384,7 +410,7 @@ class Strategy
         result.years[sim_year_index] = {
           year: simulation_year[:year],
           year_num: sim_year_index,
-          starting_wealth: wealth.total.dollars,
+          starting_wealth: Money.new(wealth.total.dollars),
           stock_real_return: simulation_year[:stock_real_return],
           bonds_real_return: simulation_year[:bonds_real_return],
           inflation_rate: simulation_year[:inflation_rate]
@@ -394,8 +420,8 @@ class Strategy
         withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth, get_year(sim_year_index))
         wealth.simulate_returns(simulation_year)
         wealth.rebalance(options[:allocation])
-        result.years[sim_year_index][:withdrawal] = withdrawal_amount
-        result.years[sim_year_index][:ending_wealth] = wealth.total.dollars
+        result.years[sim_year_index][:withdrawal] = Money.new(withdrawal_amount)
+        result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars)
       end
       results_for_this_strategy.append(result)
       # puts simulation_years.map{|r| r[:year]}.join(', ')

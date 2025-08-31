@@ -8,7 +8,7 @@ require_relative "../classes"
 # Test the Money class
 class TestMoney < Minitest::Test
   def setup
-    @money = Money.new(10_000)
+    @money = Money.new(100)
   end
 
   def test_that_dollars_works
@@ -274,6 +274,7 @@ class TestWealth < Minitest::Test
     assert_equal 0.01, wealth.find_allocation(:stocks).round(6)
     assert_equal 0.11, wealth.find_allocation(:bonds).round(6)
     assert_equal 0.88, wealth.find_allocation(:cash).round(6)
+    # TODO: Test 0 wealth
   end
 
   # def print_allocations(stocks_pct, bonds_pct, cash_pct)

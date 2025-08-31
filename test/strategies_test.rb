@@ -173,6 +173,7 @@ class TestVariablePercentageWithdrawal < Minitest::Test
   end
 
   # TODO: remaining_years
+  # TODO: Tests with some cash
 
   def test_find_withdrawal_percentage
     assert_equal 0.04545909, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 39).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
