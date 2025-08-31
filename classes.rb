@@ -576,11 +576,14 @@ class VariablePercentageWithdrawal < YearStrategy
   end
 
   def find_rate(wealth)
+    return 0 if wealth.total.cents.zero?
     stocks_pct = wealth.find_allocation(:stocks)
     bonds_pct = wealth.find_allocation(:bonds)
+    investments_stocks_pct = stocks_pct / (stocks_pct + bonds_pct)
+    investments_bonds_pct = bonds_pct / (stocks_pct + bonds_pct)
     # TODO: Is this just the stocks/bonds split, or is cash considered too?
-    # puts "stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}, stocks_growth_trend: #{stocks_growth_trend}, bonds_growth_trend: #{bonds_growth_trend}"
-    return (stocks_pct * stocks_growth_trend) + (bonds_pct * bonds_growth_trend)
+    # puts "wealth.total: #{wealth.total.dollars}, stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}, investments_stocks_pct: #{investments_stocks_pct}, investments_bonds_pct: #{investments_bonds_pct}, stocks_growth_trend: #{stocks_growth_trend}, bonds_growth_trend: #{bonds_growth_trend}"
+    return (investments_stocks_pct * stocks_growth_trend) + (investments_bonds_pct * bonds_growth_trend)
   end
 
   # def current_age
@@ -600,6 +603,7 @@ class VariablePercentageWithdrawal < YearStrategy
 
   def find_withdrawal_percentage(wealth)
     rate = find_rate(wealth)
+    return 0 if rate.zero?
     num_payments = remaining_years
     withdrawal_percentage = pmt(rate, num_payments)
     # puts "rate: #{rate}, num_payments: #{num_payments}, withdrawal_percentage: #{withdrawal_percentage}"
