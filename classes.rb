@@ -106,11 +106,11 @@ class Wealth
     # "stocks: #{stocks.class}, bonds: #{bonds.class}, cash: #{cash.class}, total: #{total.class}"
   end
 
-  def simulate_returns(returns, cash_percentage = 1.5)
+  def simulate_returns(returns, cash_percentage = 0.015)
     # <CSV::Row year:2016 stock_real_return:0.0944563173735895 bonds_real_return:-0.03258893833814591 inflation_rate:0.02074622132966919>
     # TODO: Account for fees on stocks and bonds
 
-    cash_rate = cash_percentage / 100.0
+    cash_rate = cash_percentage
     stocks.cents = (stocks.cents * returns[:stock_real_return]) + stocks.cents
     bonds.cents  = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
     cash.cents   = (cash.cents / (1 + returns[:inflation_rate]) * (1 + cash_rate))
@@ -213,6 +213,8 @@ class Results
       superlatives
     end
   end
+
+  # TODO: Some sort of comparison, maybe specify a default strat and show percent differences from that
 
   def display_strategy_summary
     # A summary of each strategy
@@ -353,7 +355,7 @@ class Strategy
     displayed_names = ""
     # TODO: Special code if there is only 1
     strategy_name_hashes.each_with_index do |strategy_name_hash, ii|
-      if ii == 0
+      if ii.zero?
         displayed_names += "#{strategy_name_hash[:strategy_name]} (#{strategy_name_hash[:years]})"
       else
         displayed_names += ", #{strategy_name_hash[:strategy_name]} (#{strategy_name_hash[:years]})"
@@ -380,8 +382,6 @@ class Strategy
 
   def simulate_years(options)
     wrap, direction = determine_simulation_year_options(options)
-
-    # TODO: Move to method on strategy that just takes in options and decides the pattern
     years_to_simulate = options[:years_to_simulate]
     simulation_number = 0
     results_for_this_strategy = []
@@ -415,8 +415,8 @@ class Strategy
         }
         # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
         # TODO: What does get_year return for year 0? it should probably be nil
-        withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth, get_year(sim_year_index))
-        wealth.simulate_returns(simulation_year)
+        withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth, get_year(sim_year_index), result.years[sim_year_index - 1])
+        wealth.simulate_returns(simulation_year, options[:cash_percentage])
         wealth.rebalance(options[:allocation])
         result.years[sim_year_index][:withdrawal] = Money.new(withdrawal_amount)
         result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars)
@@ -457,6 +457,7 @@ class Strategy
       dynamic_safe_withdrawal_rate: DynamicSafeWithdrawalRate,
       endowment: Endowment,
       ninity_five_percent_rule: NinityFivePercentRule,
+      sensible_withdrawals: SensibleWithdrawals,
       hebeler_autopilot2: HebelerAutopilot2
     }
     strategy_class = strategy_class_mapping[strategy_name.to_sym]
@@ -541,7 +542,7 @@ class Accumulation < YearStrategy
     @contribution_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :contribution_amount)
   end
 
-  def withdrawal(wealth, _prior_year)
+  def withdrawal(wealth, _prior_year, _prior_year_result)
     return 0 if contribution_amount <= 0 # Should we allow negative amounts here?
     contributed_amount = wealth.contribute(contribution_amount)
     # puts "Contributing #{contributed_amount}"
@@ -557,7 +558,7 @@ class ConstantDollar < YearStrategy
     @amount_to_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :amount_to_withdrawal)
   end
 
-  def withdrawal(wealth, _prior_year)
+  def withdrawal(wealth, _prior_year, _prior_year_result)
     withdrawal_request = amount_to_withdrawal
     return make_withdrawal(withdrawal_request, wealth)
   end
@@ -571,7 +572,7 @@ class ConstantPercentage < YearStrategy
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_percentage, default: 0.04) # TODO: Support whole number percentages in the json file, eg 4% vs 0.04
   end
 
-  def withdrawal(wealth, _prior_year)
+  def withdrawal(wealth, _prior_year, _prior_year_result)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
   end
@@ -590,7 +591,7 @@ class OneOverN < YearStrategy
     return 1.0 / years_remaining
   end
 
-  def withdrawal(wealth, _prior_year)
+  def withdrawal(wealth, _prior_year, _prior_year_result)
     withdrawal_percentage = find_withdrawal_percentage
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -610,6 +611,7 @@ class VariablePercentageWithdrawal < YearStrategy
     # future_value, default to 0
     # max_percentage, min_percentage
 
+    # TODO: Create two versions of percent config variables, and allow use of either.  _pct for 4 and _fraction for 0.04
     @bonds_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :bonds_growth_trend, default: 0.019) # TODO: Figure out how to support 1.9 vs 0.019 in the json
     @stocks_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :stocks_growth_trend, default: 0.050)
     @future_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :future_value, default: 0)
@@ -639,7 +641,7 @@ class VariablePercentageWithdrawal < YearStrategy
     return withdrawal_percentage
   end
 
-  def withdrawal(wealth, _prior_year)
+  def withdrawal(wealth, _prior_year, _prior_year_result)
     withdrawal_percentage = find_withdrawal_percentage(wealth)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -660,7 +662,7 @@ class DynamicSafeWithdrawalRate < YearStrategy
     return withdrawal_percentage
   end
 
-  def withdrawal(wealth, _prior_year)
+  def withdrawal(wealth, _prior_year, _prior_year_result)
     withdrawal_percentage = find_withdrawal_percentage
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -707,6 +709,41 @@ class NinityFivePercentRule < YearStrategy
 
     puts "withdrawal_request: #{withdrawal_request}"
 
+    return make_withdrawal(withdrawal_request, wealth)
+  end
+end
+
+class SensibleWithdrawals < YearStrategy
+  attr_accessor :withdrawal_percentage, :extra_withdrawal_rate, :base_withdrawal_amount
+
+  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+    super
+    # TODO: Confirm that the base withdrawl is a fixed dollar amount and not a percentage of current portfolio
+    @base_withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_amount, default: 50_000)
+    @extra_withdrawal_rate = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :extra_withdrawal_rate, default: 0.10)
+  end
+
+  def withdrawal(wealth, prior_year, prior_year_result)
+    # TODO: Since we're referencing the prior year, do we need to adjust for inflation, or are they all already in real dollars so we don't?
+    unless prior_year_result[:ending_wealth].nil?
+      # prior_year_result: {year: 1949, year_num: 0, starting_wealth: #<Money:0x00007fad4bd92a38 @value=200000000>, stock_real_return: 0.18883678979038399, bonds_real_return: 0.04415197279878802, inflation_rate: -0.020746887966805017}
+      # withdrawal_request: 60000.0
+      # prior_year: #<SensibleWithdrawals:0x00007fad4bc4fdd8 @strategy_name="sensible_withdrawals", @year_num=1, @age=40, @years_remaining=50, @additional_income=0, @additional_spend=0, @min_withdrawal=60000, @max_withdrawal=150000, @base_withdrawal_rate=0.03, @extra_withdrawal_rate=0.1, @withdrawn_amount=60000.0>
+      prior_year_gains = prior_year_result[:ending_wealth].dollars - prior_year_result[:starting_wealth].dollars
+      # prior_year_gains = prior_year_result[:ending_wealth].dollars - (prior_year_result[:starting_wealth].dollars / (1 + prior_year_result[:inflation_rate]))
+    end
+
+    if prior_year.nil? || prior_year.withdrawn_amount.nil?
+      withdrawal_request = base_withdrawal_amount
+    elsif prior_year_gains.positive?
+      # TODO: Does not match ficalc.app
+      # I think ficalc is not correctly accounting for inflation, given 100% cash with 1% saving rate, a 0% base withdrawal and 100% extras withdrawal, every year is about $10k withdrawal, even years with high inflation where 1% would not beat it
+      withdrawal_request = base_withdrawal_amount + (prior_year_gains * extra_withdrawal_rate)
+    else
+      withdrawal_request = base_withdrawal_amount
+    end
+
+    puts "withdrawal_request: #{withdrawal_request}"
     return make_withdrawal(withdrawal_request, wealth)
   end
 end
