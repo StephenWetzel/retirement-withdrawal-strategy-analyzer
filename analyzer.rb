@@ -7,6 +7,9 @@ require 'csv'
 require './classes'
 using ArrayStats
 
+VERSION = '0.1'
+puts "Version #{VERSION}"
+
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
 # TODO: Default options for some of these
 OptionParser.new do |opts|
@@ -23,6 +26,7 @@ OptionParser.new do |opts|
   opts.on('--start_years START_YEARS', Array, 'An array of starting years to test.', 'Example: --start_years 1965,1966,1967') { |y| y.map &:to_i }
   opts.on('-r LEVEL', '--results_detail_level LEVEL', Integer, 'What level of detail to display the results')
   opts.on('--no_cents', TrueClass, 'Flag to suppress the displaying of cents')
+  # TODO: Add cash_percentage
 end.parse!(into: options)
 # TODO: Validate options
 
@@ -71,6 +75,9 @@ def simulate(options)
 end
 
 simulate(options)
+
+# TODO: Hold at end and ask user if they want to do anything else
+# Save results, show details for random choices, compare algorithm performances
 
 puts "\n\nDone\n"
 
