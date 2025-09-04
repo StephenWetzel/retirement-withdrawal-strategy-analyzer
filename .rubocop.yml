@@ -13,6 +13,10 @@ Style/StringLiterals:
 Style/RedundantReturn:
   Enabled: false
 
+# I don't like the spacing/alignment issues these cause
+Style/ConditionalAssignment:
+  Enabled: false
+
 # I don't think these are always needed
 Layout/EmptyLineAfterGuardClause:
   Enabled: false

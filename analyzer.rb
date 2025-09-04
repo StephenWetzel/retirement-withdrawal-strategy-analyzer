@@ -56,7 +56,7 @@ end
 
 def load_market_data
   return CSV.read('historical_market_data.csv', headers: true, header_converters: :symbol, converters: %i[integer float])
-  # TODO: warn if not found
+  # TODO: warn if not found, validate expected columns
 end
 
 def simulate(options)
