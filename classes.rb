@@ -106,14 +106,13 @@ class Wealth
     # "stocks: #{stocks.class}, bonds: #{bonds.class}, cash: #{cash.class}, total: #{total.class}"
   end
 
-  def simulate_returns(returns, cash_percentage = 0.015)
+  def simulate_returns(returns, cash_interest_percentage = 0.015)
     # <CSV::Row year:2016 stock_real_return:0.0944563173735895 bonds_real_return:-0.03258893833814591 inflation_rate:0.02074622132966919>
     # TODO: Account for fees on stocks and bonds
 
-    cash_rate = cash_percentage
     stocks.cents = (stocks.cents * returns[:stock_real_return]) + stocks.cents
     bonds.cents  = (bonds.cents * returns[:bonds_real_return]) + bonds.cents
-    cash.cents   = (cash.cents / (1 + returns[:inflation_rate]) * (1 + cash_rate))
+    cash.cents   = (cash.cents / (1 + returns[:inflation_rate]) * (1 + cash_interest_percentage))
     recalc_total
   end
 
@@ -223,7 +222,9 @@ class Results
       median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth].dollars }.median)
       median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth].dollars }.median)
       median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal].dollars }.median)
-      result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, median_withdrawal: #{median_withdrawal}"
+      min_withdrawal = Money.new(results.map { |result| result.stats[:min_withdrawal].dollars }.min)
+      max_withdrawal = Money.new(results.map { |result| result.stats[:max_withdrawal].dollars }.max)
+      result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, min_withdrawal: #{min_withdrawal}, max_withdrawal: #{max_withdrawal}, median_withdrawal: #{median_withdrawal}"
       puts result_string
     end
   end
@@ -447,7 +448,7 @@ class Strategy
         # TODO: What does get_year return for year 0? it should probably be nil
         # TODO: Should simulation_year be a part of the strategy year object?
         withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth, get_year(sim_year_index), result.years[sim_year_index - 1], simulation_year)
-        wealth.simulate_returns(simulation_year, options[:cash_percentage])
+        wealth.simulate_returns(simulation_year, options[:cash_interest_percentage])
         wealth.rebalance(options[:allocation])
         result.years[sim_year_index][:withdrawal] = Money.new(withdrawal_amount)
         result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars)
@@ -764,6 +765,10 @@ class CapeBased < YearStrategy
 
   def find_withdrawal_percentage(simulation_year)
     # TODO: What do we do in 1871 when we don't have a CAPE yet?
+    if simulation_year[:cape].nil? || simulation_year[:cape] == 'null'
+      # puts "Warning no cape for year #{simulation_year[:year]}"
+      return base_withdrawal_percentage
+    end
     withdrawal_percentage = base_withdrawal_percentage + (cape_multiplier * (1 / simulation_year[:cape]))
     return withdrawal_percentage
   end

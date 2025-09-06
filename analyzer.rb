@@ -14,7 +14,6 @@ options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
 # TODO: Default options for some of these
 OptionParser.new do |opts|
   opts.banner = "Usage: analyzer.rb [options]"
-  opts.on('-b BIRTH_YEAR', '--birth_year BIRTH_YEAR', Integer, 'Your birth year')
   opts.on('-a AGE', '--age_at_start AGE', Integer, 'Age at start of simulation')
   # TODO: Allow specifying a different age_at_end rather than just assuming age_at_start + years_to_simulate
   # TODO: Allow optional year at start instead of age at start
@@ -27,16 +26,29 @@ OptionParser.new do |opts|
   opts.on('--start_years START_YEARS', Array, 'An array of starting years to test.', 'Example: --start_years 1965,1966,1967') { |y| y.map &:to_i }
   opts.on('-r LEVEL', '--results_detail_level LEVEL', Integer, 'What level of detail to display the results')
   opts.on('--no_cents', TrueClass, 'Flag to suppress the displaying of cents')
-  # TODO: file paths for returns and life expectancy data
-  # TODO: Add cash_percentage
+  opts.on('--cash_interest_percentage PCT', Float, 'Interest rate on cash')
+  opts.on('--historical_market_data_filename FILENAME', String, 'File that contains the historical market data')
+  opts.on('--life_expectancy_data_filename FILENAME', String, 'File that contains the life expectancy data')
 end.parse!(into: options)
+
+options[:age_at_start] ||= 60
+options[:years_to_simulate] ||= 30
+options[:starting_wealth] ||= 1_000_000
+options[:simulation_pattern] ||= 'normal'
+options[:allocation] ||= [80, 15, 5]
+options[:results_detail_level] ||= 1
+options[:cash_interest_percentage] ||= 0.015
+options[:historical_market_data_filename] ||= 'historical_market_data.csv'
+options[:life_expectancy_data_filename] ||= 'life_expectancy_data.csv'
+
+
 # TODO: Validate options
 
 Money.display_cents = false if options[:no_cents]
 
 def load_strategies(options)
-  historical_returns = HistoricalReturns.new('historical_market_data.csv')
-  life_expectancy = LifeExpectancy.new('life_expectancy_data.csv')
+  historical_returns = HistoricalReturns.new(options[:historical_market_data_filename])
+  life_expectancy = LifeExpectancy.new(options[:life_expectancy_data_filename])
 
   load_path = options[:strategy_path]
   strategies = []
@@ -76,7 +88,7 @@ end
 simulate(options)
 
 # TODO: Hold at end and ask user if they want to do anything else
-# Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies
+# Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
 
 puts "\n\nDone\n"
 
