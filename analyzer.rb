@@ -30,6 +30,7 @@ OptionParser.new do |opts|
   opts.on('--historical_market_data_filename FILENAME', String, 'File that contains the historical market data')
   opts.on('--life_expectancy_data_filename FILENAME', String, 'File that contains the life expectancy data')
 end.parse!(into: options)
+# TODO: Aliases for some common variations of these?
 
 options[:age_at_start] ||= 60
 options[:years_to_simulate] ||= 30

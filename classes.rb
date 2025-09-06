@@ -302,7 +302,8 @@ class Result
     wealth_format = find_format_string(stats[:max_wealth])
     withdrawal_format = find_format_string(stats[:max_withdrawal])
     years.each do |year|
-      puts "Year #{year[:year]} - Starting Wealth: #{format(wealth_format, year[:starting_wealth])}, Withdrawal: #{format(withdrawal_format, year[:withdrawal])}, Ending Wealth: #{format(wealth_format, year[:ending_wealth])}"
+      # TODO: Age
+      puts "Year #{year[:year]} - Age #{format('%3s', year[:age])} - Starting Wealth: #{format(wealth_format, year[:starting_wealth])}, Withdrawal: #{format(withdrawal_format, year[:withdrawal])}, Ending Wealth: #{format(wealth_format, year[:ending_wealth])}"
     end
   end
 end
@@ -449,6 +450,7 @@ class Strategy
         # TODO: Is this 0 indexed?
         result.years[sim_year_index] = {
           year: simulation_year[:year],
+          age: get_year(sim_year_index + 1).age,
           year_num: sim_year_index,
           starting_wealth: Money.new(wealth.total.dollars),
           stock_real_return: simulation_year[:stock_real_return],
