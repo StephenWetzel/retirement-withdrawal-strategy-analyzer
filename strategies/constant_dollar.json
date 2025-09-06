@@ -1,0 +1,11 @@
+{
+  "description": "Constant dollar withdrawals of $40k",
+  "years": [
+    {
+      "strategy_name": "constant_dollar",
+      "amount_to_withdrawal": 40000,
+      "additional_income": 0,
+      "additional_spend": 0
+    }
+  ]
+}

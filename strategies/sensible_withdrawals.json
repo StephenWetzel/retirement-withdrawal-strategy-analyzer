@@ -1,0 +1,14 @@
+{
+  "description": "Sensible Withdrawals",
+  "years": [
+    {
+      "strategy_name": "sensible_withdrawals",
+      "base_withdrawal_rate": 0.03,
+      "base_withdrawal_amount": 30000,
+      "extra_withdrawal_rate": 0.10,
+      "min_withdrawal": 0,
+      "additional_income": 0,
+      "additional_spend": 0
+    }
+  ]
+}

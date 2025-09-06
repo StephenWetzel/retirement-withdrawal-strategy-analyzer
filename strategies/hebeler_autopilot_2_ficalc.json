@@ -1,0 +1,16 @@
+{
+  "description": "Hebeler Autopilot 2, Matching ficalc.app numbers",
+  "years": [
+    {
+      "strategy_name": "hebeler_autopilot_2",
+      "base_withdrawal_percentage": 0.04,
+      "prior_year_percent": 0.75,
+      "assumed_annual_rate": 0.025,
+      "life_expectancy_source": "irs_590_2013",
+      "age_adder": 2,
+      "life_expectancy_adder": 10,
+      "additional_income": 0,
+      "additional_spend": 0
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Endowment",
+  "years": [
+    {
+      "strategy_name": "endowment",
+      "previous_year_weight": 0.70,
+      "portfolio_value_percentage": 0.05,
+      "additional_income": 0,
+      "additional_spend": 0
+    }
+  ]
+}

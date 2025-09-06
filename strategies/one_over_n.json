@@ -1,0 +1,11 @@
+{
+  "description": "1/N",
+  "years": [
+    {
+      "strategy_name": "one_over_n",
+      "target_end_portfolio_value": 0,
+      "additional_income": 0,
+      "additional_spend": 0
+    }
+  ]
+}

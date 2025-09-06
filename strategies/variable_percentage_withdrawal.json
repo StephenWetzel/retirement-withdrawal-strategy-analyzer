@@ -1,0 +1,10 @@
+{
+  "description": "Variable Percentage (VPW)",
+  "years": [
+    {
+      "strategy_name": "variable_percentage_withdrawal",
+      "additional_income": 0,
+      "additional_spend": 0
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 {
-  "birth_year": 1985,
   "age_at_start": 40,
-  "starting_wealth": 2000000,
+  "starting_wealth": 1000000,
   "simulation_pattern": "normal_with_wrap",
-  "years_to_simulate": 10,
+  "years_to_simulate": 50,
   "strategy_path": "strategies",
-  "allocation": [80, 15, 5]
+  "allocation": [80, 15, 5],
+  "cash_interest_percentage": 0.015
 }

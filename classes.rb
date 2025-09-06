@@ -226,6 +226,7 @@ class Results
       max_withdrawal = Money.new(results.map { |result| result.stats[:max_withdrawal].dollars }.max)
       result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, min_withdrawal: #{min_withdrawal}, max_withdrawal: #{max_withdrawal}, median_withdrawal: #{median_withdrawal}"
       puts result_string
+      # TODO: Color output?
     end
   end
 
@@ -523,6 +524,7 @@ end
 
 class YearStrategy
   attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :life_expectancy
+  # TODO: In each subclass document all parameters and give a way to display them in UI, loop over strategy_class_mapping
 
   def self.get_arg_value(year_hash:, prior_year:, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
@@ -703,9 +705,9 @@ class Endowment < YearStrategy
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
-    @portfolio_value_weight = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :portfolio_value_weight, default: 0.3)
     @portfolio_value_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :portfolio_value_percentage, default: 0.05)
     @previous_year_weight = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :previous_year_weight, default: 0.7)
+    @portfolio_value_weight = 1.0 - previous_year_weight
   end
 
   def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year)
@@ -785,8 +787,9 @@ class SensibleWithdrawals < YearStrategy
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
-    # TODO: Confirm that the base withdrawl is a fixed dollar amount and not a percentage of current portfolio
-    @base_withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_amount, default: 50_000)
+    # TODO: Confirm that the base withdrawal is a fixed dollar amount and not a percentage of current portfolio
+    # TODO: Should we do base_withdrawal_rate, or base_withdrawal_amount, or both?
+    @base_withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_amount, default: 40_000)
     @extra_withdrawal_rate = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :extra_withdrawal_rate, default: 0.10)
   end
 
