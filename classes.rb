@@ -400,12 +400,12 @@ class Strategy
     @strategy_name_hashes ||= begin
       strategy_name_hashes = []
       current_strategy_name = nil
-      years_count = 1
+      years_count = 0
       years.each do |year|
         strategy_name = year.friendly_name || year.strategy_name
         if current_strategy_name && strategy_name != current_strategy_name
           strategy_name_hashes.append({ strategy_name: current_strategy_name, years: years_count })
-          years_count = 1
+          years_count = 0
         end
         years_count += 1
         current_strategy_name = strategy_name
@@ -448,7 +448,7 @@ class Strategy
 
   def simulate_years(options)
     start_dt = Time.now
-    print display_strategy_names
+    print display_strategy_names unless options[:quiet]
     wrap, direction = determine_simulation_year_options(options)
     years_to_simulate = options[:years_to_simulate]
     simulation_number = 0
@@ -493,7 +493,7 @@ class Strategy
       end
       results_for_this_strategy.append(result)
     end
-    puts " #{(Time.now - start_dt).round(3)} s"
+    puts " #{(Time.now - start_dt).round(3)} s" unless options[:quiet]
     return results_for_this_strategy
   end
 
@@ -614,6 +614,7 @@ end
 
 class Accumulation < YearStrategy
   @friendly_name = "Accumulation"
+  # TODO: Include description of parameters
   @class_description = "This is just contributing to your portfolio, with no withdrawals."
   attr_accessor :contribution_amount
 

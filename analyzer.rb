@@ -7,7 +7,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250905)'
+VERSION = '0.1 (20250906)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -30,6 +30,7 @@ OptionParser.new do |opts|
   opts.on('--historical_market_data_filename FILENAME', String, 'File that contains the historical market data')
   opts.on('--life_expectancy_data_filename FILENAME', String, 'File that contains the life expectancy data')
   opts.on('--descriptions', TrueClass, 'Show withdrawal strategy descriptions')
+  opts.on('--quiet', TrueClass, 'Suppress all output')
 end.parse!(into: options)
 # TODO: Aliases for some common variations of these?
 
@@ -43,7 +44,9 @@ options[:cash_interest_percentage] ||= 0.015
 options[:historical_market_data_filename] ||= 'historical_market_data.csv'
 options[:life_expectancy_data_filename] ||= 'life_expectancy_data.csv'
 # TODO: Validate options
-puts "Options: #{options}"
+# TODO: Should there be an options class?
+puts "Options: #{options}" unless options[:quiet]
+raise "Allocation must add up to 100% #{options[:allocation]}" if options[:allocation].sum != 100
 Money.display_cents = false if options[:no_cents]
 
 def load_strategies(options)
@@ -61,7 +64,7 @@ def load_strategies(options)
   files_to_load.each do |file_to_load|
     strategies.append(load_strategy(file_to_load, options, historical_returns, life_expectancy))
   end
-  puts "Loaded #{strategies.count} strategies"
+  puts "Loaded #{strategies.count} strategies" unless options[:quiet]
   return strategies
 end
 
@@ -74,7 +77,7 @@ def simulate(options)
   # Loop over years
   results = Results.new(options)
   strategies = load_strategies(options)
-  puts "Simulating..."
+  puts "Simulating..." unless options[:quiet]
   strategies.each do |strategy|
     # TODO: allow min/max year used, blocklist of ignored years
     results_for_this_strategy = strategy.simulate_years(options)
@@ -94,5 +97,5 @@ end
 # TODO: Hold at end and ask user if they want to do anything else
 # Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
 
-puts "\n\nDone\n"
+puts "\n\nDone\n" unless options[:quiet]
 
