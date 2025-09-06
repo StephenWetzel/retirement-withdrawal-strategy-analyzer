@@ -29,6 +29,7 @@ OptionParser.new do |opts|
   opts.on('--cash_interest_percentage PCT', Float, 'Interest rate on cash')
   opts.on('--historical_market_data_filename FILENAME', String, 'File that contains the historical market data')
   opts.on('--life_expectancy_data_filename FILENAME', String, 'File that contains the life expectancy data')
+  opts.on('--descriptions', TrueClass, 'Show withdrawal strategy descriptions')
 end.parse!(into: options)
 # TODO: Aliases for some common variations of these?
 
@@ -84,7 +85,11 @@ def simulate(options)
   results.display_strategy_summary if options[:results_detail_level] >= 1 # summary of strategies
 end
 
-simulate(options)
+if options[:descriptions]
+  Strategy.show_class_descriptions
+else
+  simulate(options)
+end
 
 # TODO: Hold at end and ask user if they want to do anything else
 # Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy

@@ -262,11 +262,10 @@ end
 class Result
   using ArrayStats
   include TextHelper
-  attr_accessor :strategy, :simulation_pattern, :options, :years
+  attr_accessor :strategy, :options, :years
 
-  def initialize(strategy:, simulation_pattern:, options:)
+  def initialize(strategy:, options:)
     @strategy = strategy
-    @simulation_pattern = simulation_pattern
     @options = options
     # TODO: We need to store the data to reproduce this run, that could be starting year for the historical runs, but would have to be something like all years for random_years patterns
     # For random values, it'd just have to be every interest rate for every year, so maybe we should just store that for all of them
@@ -347,6 +346,31 @@ end
 class Strategy
   attr_accessor :years, :description, :historical_returns
 
+  def self.show_class_descriptions
+    strategy_class_mapping.each_value do |strategy_class|
+      puts "\n#{strategy_class.instance_variable_get('@friendly_name')} - #{strategy_class.instance_variable_get('@class_description')}"
+    end
+  end
+
+  def self.strategy_class_mapping
+    {
+      accumulation: Accumulation,
+      constant_dollar: ConstantDollar,
+      constant_percentage: ConstantPercentage,
+      one_over_n: OneOverN,
+      variable_percentage_withdrawal: VariablePercentageWithdrawal,
+      dynamic_safe_withdrawal_rate: DynamicSafeWithdrawalRate,
+      endowment: Endowment,
+      guyton_klinger: GuytonKlinger,
+      ninity_five_percent_rule: NinityFivePercentRule,
+      cape_based: CapeBased,
+      sensible_withdrawals: SensibleWithdrawals,
+      hebeler_autopilot_1: HebelerAutopilot1,
+      hebeler_autopilot_2: HebelerAutopilot2,
+      vanguard_dynamic_spending: VanguardDynamicSpending
+    }
+  end
+
   def initialize(json, options, historical_returns, life_expectancy)
     strat = JSON.parse(json, symbolize_names: true)
     @years = self.class.convert_years(strat[:years], options, life_expectancy)
@@ -378,12 +402,13 @@ class Strategy
       current_strategy_name = nil
       years_count = 1
       years.each do |year|
-        if current_strategy_name && year.strategy_name != current_strategy_name
+        strategy_name = year.friendly_name || year.strategy_name
+        if current_strategy_name && strategy_name != current_strategy_name
           strategy_name_hashes.append({ strategy_name: current_strategy_name, years: years_count })
           years_count = 1
         end
         years_count += 1
-        current_strategy_name = year.strategy_name
+        current_strategy_name = strategy_name
       end
       # Should we do infinity or something for these years since their unlimited?
       strategy_name_hashes.append({ strategy_name: current_strategy_name, years: years_count })
@@ -440,7 +465,7 @@ class Strategy
       next if options[:start_years] && !options[:start_years].include?(starting_year[:year])
       # A retirement run
       simulation_number += 1
-      result = Result.new(strategy: self, simulation_pattern: 'todo', options: options)
+      result = Result.new(strategy: self, options: options)
       wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
       simulation_years = historical_years[ii, years_to_simulate]
       next if simulation_years.count < years_to_simulate && !wrap
@@ -492,22 +517,22 @@ class Strategy
   end
 
   def self.get_strategy_class(strategy_name)
-    strategy_class_mapping = {
-      accumulation: Accumulation,
-      constant_dollar: ConstantDollar,
-      constant_percentage: ConstantPercentage,
-      one_over_n: OneOverN,
-      variable_percentage_withdrawal: VariablePercentageWithdrawal,
-      dynamic_safe_withdrawal_rate: DynamicSafeWithdrawalRate,
-      endowment: Endowment,
-      guyton_klinger: GuytonKlinger,
-      ninity_five_percent_rule: NinityFivePercentRule,
-      cape_based: CapeBased,
-      sensible_withdrawals: SensibleWithdrawals,
-      hebeler_autopilot_1: HebelerAutopilot1,
-      hebeler_autopilot_2: HebelerAutopilot2,
-      vanguard_dynamic_spending: VanguardDynamicSpending
-    }
+    # strategy_class_mapping = {
+    #   accumulation: Accumulation,
+    #   constant_dollar: ConstantDollar,
+    #   constant_percentage: ConstantPercentage,
+    #   one_over_n: OneOverN,
+    #   variable_percentage_withdrawal: VariablePercentageWithdrawal,
+    #   dynamic_safe_withdrawal_rate: DynamicSafeWithdrawalRate,
+    #   endowment: Endowment,
+    #   guyton_klinger: GuytonKlinger,
+    #   ninity_five_percent_rule: NinityFivePercentRule,
+    #   cape_based: CapeBased,
+    #   sensible_withdrawals: SensibleWithdrawals,
+    #   hebeler_autopilot_1: HebelerAutopilot1,
+    #   hebeler_autopilot_2: HebelerAutopilot2,
+    #   vanguard_dynamic_spending: VanguardDynamicSpending
+    # }
     strategy_class = strategy_class_mapping[strategy_name.to_sym]
     # TODO: Support 'same' as a strategy_name
     raise "Unknown strategy `#{strategy_name}`" if strategy_class.nil?
@@ -577,9 +602,19 @@ class YearStrategy
     # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
     raise "Method withdrawal not implemented on class `#{self.class}`"
   end
+
+  def friendly_name
+    self.class.instance_variable_get('@friendly_name')
+  end
+
+  def class_description
+    self.class.instance_variable_get('@class_description')
+  end
 end
 
 class Accumulation < YearStrategy
+  @friendly_name = "Accumulation"
+  @class_description = "This is just contributing to your portfolio, with no withdrawals."
   attr_accessor :contribution_amount
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -595,6 +630,8 @@ class Accumulation < YearStrategy
 end
 
 class ConstantDollar < YearStrategy
+  @friendly_name = "Constant Dollar"
+  @class_description = "Withdrawal the same number of dollars every year, adjusted for inflation."
   attr_accessor :amount_to_withdrawal
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -609,6 +646,8 @@ class ConstantDollar < YearStrategy
 end
 
 class ConstantPercentage < YearStrategy
+  @friendly_name = "Constant Percentage"
+  @class_description = "Withdrawal the same percentage of your total portfolio every year."
   attr_accessor :withdrawal_percentage
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -623,6 +662,8 @@ class ConstantPercentage < YearStrategy
 end
 
 class OneOverN < YearStrategy
+  @friendly_name = "1/N"
+  @class_description = "Withdrawal 1/N of your portfolio, where N is how many years are remaining in your retirement.  Intentionally will end with a $0 portfolio."
   attr_accessor :target_end_portfolio_value
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -644,6 +685,8 @@ end
 
 # TODO: Should this inherit from ConstantPercentage?
 class VariablePercentageWithdrawal < YearStrategy
+  @friendly_name = "Variable Percentage Withdrawal (VPW)"
+  @class_description = ""
   attr_accessor :stocks_growth_trend, :bonds_growth_trend, :future_value
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -692,6 +735,7 @@ class VariablePercentageWithdrawal < YearStrategy
 end
 
 class DynamicSafeWithdrawalRate < YearStrategy
+  @friendly_name = "Dynamic Safe Withdrawal Rate"
   attr_accessor :roi_assumption, :inflation_assumption
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -713,6 +757,7 @@ class DynamicSafeWithdrawalRate < YearStrategy
 end
 
 class Endowment < YearStrategy
+  @friendly_name = "Endowment"
   attr_accessor :withdrawal_percentage, :portfolio_value_weight, :portfolio_value_percentage, :previous_year_weight
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -735,6 +780,7 @@ end
 
 class GuytonKlinger < YearStrategy
   attr_accessor
+  @friendly_name = "Guyton-Klinger"
   # TODO: Implement
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -748,6 +794,7 @@ class GuytonKlinger < YearStrategy
 end
 
 class NinityFivePercentRule < YearStrategy
+  @friendly_name = "95% Rule"
   attr_accessor :withdrawal_percentage, :prior_year_min_percentage
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -769,6 +816,7 @@ class NinityFivePercentRule < YearStrategy
 end
 
 class CapeBased < YearStrategy
+  @friendly_name = "CAPE Based"
   attr_accessor :base_withdrawal_percentage, :cape_multiplier
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -795,6 +843,7 @@ class CapeBased < YearStrategy
 end
 
 class SensibleWithdrawals < YearStrategy
+  @friendly_name = "Sensible Withdrawals"
   attr_accessor :withdrawal_percentage, :extra_withdrawal_rate, :base_withdrawal_amount
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -830,6 +879,7 @@ class SensibleWithdrawals < YearStrategy
 end
 
 class HebelerAutopilot1 < YearStrategy
+  @friendly_name = "Hebeler Autopilot 1"
   attr_accessor :base_withdrawal_percentage, :prior_year_percent, :life_expectancy_source, :age_adder, :life_expectancy_adder
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -856,6 +906,7 @@ class HebelerAutopilot1 < YearStrategy
 end
 
 class HebelerAutopilot2 < YearStrategy
+  @friendly_name = "Hebeler Autopilot 2"
   attr_accessor :base_withdrawal_percentage, :prior_year_percent, :assumed_annual_rate, :life_expectancy_source, :age_adder, :life_expectancy_adder
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
@@ -888,6 +939,7 @@ class HebelerAutopilot2 < YearStrategy
 end
 
 class VanguardDynamicSpending < YearStrategy
+  @friendly_name = "Vanguard Dynamic Spending"
   attr_accessor :base_withdrawal_percentage, :max_withdrawal_decrease_percentage, :max_withdrawal_increase_percentage
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
