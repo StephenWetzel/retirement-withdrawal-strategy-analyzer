@@ -40,10 +40,8 @@ options[:results_detail_level] ||= 1
 options[:cash_interest_percentage] ||= 0.015
 options[:historical_market_data_filename] ||= 'historical_market_data.csv'
 options[:life_expectancy_data_filename] ||= 'life_expectancy_data.csv'
-
-
 # TODO: Validate options
-
+puts "Options: #{options}"
 Money.display_cents = false if options[:no_cents]
 
 def load_strategies(options)
@@ -74,15 +72,15 @@ def simulate(options)
   # Loop over years
   results = Results.new(options)
   strategies = load_strategies(options)
-  puts "Options: #{options}" # TODO: Pretty print dollars
+  puts "Simulating..."
   strategies.each do |strategy|
     # TODO: allow min/max year used, blocklist of ignored years
     results_for_this_strategy = strategy.simulate_years(options)
     results.add_result(strategy, results_for_this_strategy)
   end
-  results.display_strategy_summary if options[:results_detail_level] >= 1 # summary of strategies
-  results.display_runs if options[:results_detail_level] >= 2
   results.display_full_year_details if options[:results_detail_level] >= 3 # details of every simulation year
+  results.display_runs if options[:results_detail_level] >= 2
+  results.display_strategy_summary if options[:results_detail_level] >= 1 # summary of strategies
 end
 
 simulate(options)

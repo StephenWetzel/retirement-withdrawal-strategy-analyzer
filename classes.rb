@@ -213,8 +213,12 @@ class Results
 
   def display_strategy_summary
     # A summary of each strategy
+    puts "\nSummary results for strategies:"
     result_hashes.each do |strategy_hash, results|
-      result_string = "\nSummary results for strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash}) - "
+      wealth_format = find_format_string(overall_superlatives[:overall_max_wealth])
+      withdrawal_format = find_format_string(overall_superlatives[:overall_max_withdrawal])
+      # TODO: Make this 35 dynamic
+      result_string = "#{format('%35s', results.first.strategy.display_strategy_names)} (#{strategy_hash}) - "
       # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
       # TODO: Combine all these maps/selects into one loop
       num_zero_runs = results.select { |result| result.stats[:min_wealth].dollars <= 0 }.count
@@ -224,7 +228,7 @@ class Results
       median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal].dollars }.median)
       min_withdrawal = Money.new(results.map { |result| result.stats[:min_withdrawal].dollars }.min)
       max_withdrawal = Money.new(results.map { |result| result.stats[:max_withdrawal].dollars }.max)
-      result_string += "num_zero_runs: #{num_zero_runs}, median_min_wealth: #{median_min_wealth}, median_max_wealth: #{median_max_wealth}, min_withdrawal: #{min_withdrawal}, max_withdrawal: #{max_withdrawal}, median_withdrawal: #{median_withdrawal}"
+      result_string += "num_zero_runs: #{format('%3s', num_zero_runs)}, median_min_wealth: #{format(wealth_format, median_min_wealth)}, median_max_wealth: #{format(wealth_format, median_max_wealth)}, min_withdrawal: #{format(withdrawal_format, min_withdrawal)}, max_withdrawal: #{format(withdrawal_format, max_withdrawal)}, median_withdrawal: #{format(withdrawal_format, median_withdrawal)}"
       puts result_string
       # TODO: Color output?
     end
@@ -274,6 +278,7 @@ class Result
 
   def stats
     @stats ||= begin
+      starting_wealths = years.map { |y| y[:starting_wealth].dollars }
       ending_wealths = years.map { |y| y[:ending_wealth].dollars }
       withdrawals = years.map { |y| y[:withdrawal].dollars }
       # TODO: Add num of years at min/max
@@ -281,7 +286,7 @@ class Result
       # stats_hash = { min_wealth: ending_wealths.min, max_wealth: ending_wealths.max, mean_wealth: ending_wealths.mean.round(2), median_wealth: ending_wealths.median.round(2) }
       # stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
 
-      stats_hash = { min_wealth: Money.new(ending_wealths.min), max_wealth: Money.new(ending_wealths.max), mean_wealth: Money.new(ending_wealths.mean.round(2)), median_wealth: Money.new(ending_wealths.median.round(2)) }
+      stats_hash = { min_wealth: Money.new(starting_wealths.min), max_wealth: Money.new(ending_wealths.max), mean_wealth: Money.new(ending_wealths.mean.round(2)), median_wealth: Money.new(ending_wealths.median.round(2)) }
       stats_hash.merge!({ min_withdrawal: Money.new(withdrawals.min), max_withdrawal: Money.new(withdrawals.max), mean_withdrawal: Money.new(withdrawals.mean.round(2)), median_withdrawal: Money.new(withdrawals.median.round(2)) })
       stats_hash
     end
@@ -311,7 +316,10 @@ class DataLoader
   end
 
   def data
-    @data ||= CSV.read(file_name, headers: true, header_converters: :symbol, converters: %i[integer float])
+    @data ||= begin
+      # puts "Loading #{file_name}..."
+      CSV.open(file_name, headers: true, header_converters: :symbol, converters: %i[integer float]).map(&:to_h)
+    end
     # TODO: warn if not found, validate expected columns
   end
 end
@@ -413,6 +421,8 @@ class Strategy
   end
 
   def simulate_years(options)
+    start_dt = Time.now
+    print display_strategy_names
     wrap, direction = determine_simulation_year_options(options)
     years_to_simulate = options[:years_to_simulate]
     simulation_number = 0
@@ -456,6 +466,7 @@ class Strategy
       end
       results_for_this_strategy.append(result)
     end
+    puts " #{(Time.now - start_dt).round(3)} s"
     return results_for_this_strategy
   end
 
@@ -477,7 +488,6 @@ class Strategy
     )
     return properties
   end
-
 
   def self.get_strategy_class(strategy_name)
     strategy_class_mapping = {
