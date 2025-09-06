@@ -7,7 +7,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1'
+VERSION = '0.1 (20250905)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -16,6 +16,7 @@ OptionParser.new do |opts|
   opts.banner = "Usage: analyzer.rb [options]"
   opts.on('-b BIRTH_YEAR', '--birth_year BIRTH_YEAR', Integer, 'Your birth year')
   opts.on('-a AGE', '--age_at_start AGE', Integer, 'Age at start of simulation')
+  # TODO: Allow specifying a different age_at_end rather than just assuming age_at_start + years_to_simulate
   # TODO: Allow optional year at start instead of age at start
   opts.on('-y YEARS', '--years_to_simulate YEARS', Integer, 'How many years to simulate')
   opts.on('-w WEALTH', '--starting_wealth WEALTH', Integer, 'Wealth at start of simulation')
@@ -26,6 +27,7 @@ OptionParser.new do |opts|
   opts.on('--start_years START_YEARS', Array, 'An array of starting years to test.', 'Example: --start_years 1965,1966,1967') { |y| y.map &:to_i }
   opts.on('-r LEVEL', '--results_detail_level LEVEL', Integer, 'What level of detail to display the results')
   opts.on('--no_cents', TrueClass, 'Flag to suppress the displaying of cents')
+  # TODO: file paths for returns and life expectancy data
   # TODO: Add cash_percentage
 end.parse!(into: options)
 # TODO: Validate options
@@ -33,6 +35,9 @@ end.parse!(into: options)
 Money.display_cents = false if options[:no_cents]
 
 def load_strategies(options)
+  historical_returns = HistoricalReturns.new('historical_market_data.csv')
+  life_expectancy = LifeExpectancy.new('life_expectancy_data.csv')
+
   load_path = options[:strategy_path]
   strategies = []
   if File.extname(load_path) == '.json'
@@ -42,21 +47,15 @@ def load_strategies(options)
     files_to_load = Dir[load_pattern]
   end
   files_to_load.each do |file_to_load|
-    strategies.append(load_strategy(file_to_load, options))
+    strategies.append(load_strategy(file_to_load, options, historical_returns, life_expectancy))
   end
   puts "Loaded #{strategies.count} strategies"
-  # puts "strategies: #{strategies}"
   return strategies
 end
 
-def load_strategy(file_to_load, options)
-  strat = Strategy.new(File.read(file_to_load), options)
+def load_strategy(file_to_load, options, historical_returns, life_expectancy)
+  strat = Strategy.new(File.read(file_to_load), options, historical_returns, life_expectancy)
   return strat
-end
-
-def load_market_data
-  return CSV.read('historical_market_data.csv', headers: true, header_converters: :symbol, converters: %i[integer float])
-  # TODO: warn if not found, validate expected columns
 end
 
 def simulate(options)
@@ -77,7 +76,7 @@ end
 simulate(options)
 
 # TODO: Hold at end and ask user if they want to do anything else
-# Save results, show details for random choices, compare algorithm performances
+# Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies
 
 puts "\n\nDone\n"
 

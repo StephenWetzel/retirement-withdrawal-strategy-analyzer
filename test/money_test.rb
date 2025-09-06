@@ -128,19 +128,19 @@ class TestWealth < Minitest::Test
 
   def test_simulate_returns_works
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0.1, 0.03, 0.01], true)
-    wealth_large.simulate_returns(returns, 1.5)
+    wealth_large.simulate_returns(returns, 0.015)
     assert_equal [135802468.01, 1017283951.65, 8694.42, 1153095114.08], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
 
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, -0.2, -0.1, 0.01], true)
-    wealth_large.simulate_returns(returns, 1.5)
+    wealth_large.simulate_returns(returns, 0.015)
     assert_equal [108641974.41, 915555556.49, 8737.46, 1024206268.36], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
 
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0.5512, 0.1254, 0.0884], true)
-    wealth_large.simulate_returns(returns, 1.5)
+    wealth_large.simulate_returns(returns, 0.015)
     assert_equal [168525430.7, 1030366223.27, 8148.22, 1198899802.19], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
 
     returns = CSV::Row.new(%i[year stock_real_return bonds_real_return inflation_rate], [2000, 0, 0, -0.1], true)
-    wealth_large.simulate_returns(returns, 1.5)
+    wealth_large.simulate_returns(returns, 0.015)
     assert_equal [168525430.7, 1030366223.27, 9189.38, 1198900843.35], [wealth_large.stocks.dollars, wealth_large.bonds.dollars, wealth_large.cash.dollars, wealth_large.total.dollars]
   end
 
@@ -176,7 +176,7 @@ class TestWealth < Minitest::Test
 
     assert_equal [1000, 1000, 1000, 3000], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
     historical_returns_csv.each_with_index do |returns, ii|
-      wealth_basic.simulate_returns(returns, 1.5)
+      wealth_basic.simulate_returns(returns, 0.015)
       assert_equal expected_values[ii], [wealth_basic.stocks.dollars, wealth_basic.bonds.dollars, wealth_basic.cash.dollars, wealth_basic.total.dollars]
     end
   end

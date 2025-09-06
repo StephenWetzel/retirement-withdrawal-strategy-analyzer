@@ -138,11 +138,9 @@ class Wealth
     withdrawn_bonds_cents = withdrawn_stocks_cents < amount_cents ? (amount_cents * (bonds.cents / total.cents.to_f)).round : 0
     # withdrawn_cash_cents = amount_cents * (cash.cents / total.cents.to_f)
     withdrawn_cash_cents = (amount_cents - withdrawn_stocks_cents - withdrawn_bonds_cents)
-    # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, withdrawn_stocks_cents: #{withdrawn_stocks_cents}, amount: #{amount}"
     stocks.cents -= withdrawn_stocks_cents
     bonds.cents -= withdrawn_bonds_cents
     cash.cents -= withdrawn_cash_cents
-    # puts "withdrawn_stocks_cents: #{withdrawn_stocks_cents}, withdrawn_bonds_cents: #{withdrawn_bonds_cents}, withdrawn_cash_cents: #{withdrawn_cash_cents}"
 
     withdrawn_total_cents = withdrawn_stocks_cents + withdrawn_bonds_cents + withdrawn_cash_cents
     raise "Incorrect amount #{withdrawn_total_cents} withdrawn for request #{amount_cents}" if withdrawn_total_cents != amount_cents
@@ -160,14 +158,12 @@ class Wealth
     contributed_stocks_cents = ((amount * 100) * (stocks.cents / total.cents.to_f)).round
     contributed_bonds_cents = ((amount * 100) * (bonds.cents / total.cents.to_f)).round
     contributed_cash_cents = (amount_cents - contributed_stocks_cents - contributed_bonds_cents)
-    # puts "total.cents: #{total.cents}, stocks.cents: #{stocks.cents}, contributed_stocks_cents: #{contributed_stocks_cents}, amount: #{amount}"
     stocks.cents += contributed_stocks_cents
     bonds.cents += contributed_bonds_cents
     cash.cents += contributed_cash_cents
 
     contributed_total_cents = contributed_stocks_cents + contributed_bonds_cents + contributed_cash_cents
     contributed_total_dollars = (contributed_total_cents / 100.0).round(2)
-    # puts "contributed_stocks_cents: #{contributed_stocks_cents}, contributed_bonds_cents: #{contributed_bonds_cents}, contributed_cash_cents: #{contributed_cash_cents}, contributed_total_cents: #{contributed_total_cents}"
     raise "Contributed amount #{contributed_total_dollars} does not match requested amount #{amount}" if contributed_total_dollars != amount
     recalc_total
     return contributed_total_dollars
@@ -304,14 +300,47 @@ class Result
   end
 end
 
+# class ExternalData
+class DataLoader
+  attr_reader :file_name
+
+  def initialize(file_name)
+    @file_name = file_name
+  end
+
+  def data
+    @data ||= CSV.read(file_name, headers: true, header_converters: :symbol, converters: %i[integer float])
+    # TODO: warn if not found, validate expected columns
+  end
+end
+
+class HistoricalReturns < DataLoader
+end
+
+class LifeExpectancy < DataLoader
+  def for_age(age, source = 'irs_590_2024')
+    source = source.to_sym
+    # <CSV::Row age:0 irs_590_2013:82.4 ha2_spreadsheet:92.4 irs_590_2024:84.6>
+    life_expectancy_row = data.filter { |row| row[:age] == age }.first
+    # TODO: age not found, source not found?
+    if life_expectancy_row.nil?
+      raise "No life expectancy data found for age #{age}"
+      # TODO: return closest?
+    end
+
+    return life_expectancy_row[source]
+  end
+end
+
 # Strategies, create child classes for specific strategies
 class Strategy
-  attr_accessor :years, :description
+  attr_accessor :years, :description, :historical_returns
 
-  def initialize(json, options)
+  def initialize(json, options, historical_returns, life_expectancy)
     strat = JSON.parse(json, symbolize_names: true)
-    @years = self.class.convert_years(strat[:years], options)
+    @years = self.class.convert_years(strat[:years], options, life_expectancy)
     @description = strat[:description]
+    @historical_returns = historical_returns
     find_strategy_hash
   end
 
@@ -376,6 +405,7 @@ class Strategy
       return [true, :backwards]
     else
       # TODO: forwards and backwards (with and without wrap), random years, random values
+      # historical years, with 1 in x chance of jumping to random year every year
       raise "Unknown simulation pattern #{options[:simulation_pattern]}"
     end
   end
@@ -385,20 +415,20 @@ class Strategy
     years_to_simulate = options[:years_to_simulate]
     simulation_number = 0
     results_for_this_strategy = []
-    historical_data = load_market_data
     if direction == :forward
-      historical_years = historical_data.each.to_a
+      # TODO: Move this into the Data class
+      historical_years = historical_returns.data.each.to_a
     elsif direction == :backwards
-      historical_years = historical_data.reverse_each.to_a
+      historical_years = historical_returns.data.reverse_each.to_a
     end
 
     historical_years.each_with_index do |starting_year, ii|
+      # TODO: Move this into the Data class
       next if options[:start_years] && !options[:start_years].include?(starting_year[:year])
       # A retirement run
       simulation_number += 1
       result = Result.new(strategy: self, simulation_pattern: 'todo', options: options)
       wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
-      # puts "simulation_number: #{simulation_number}, index: #{ii}, starting year: #{starting_year[:year]}"
       simulation_years = historical_years[ii, years_to_simulate]
       next if simulation_years.count < years_to_simulate && !wrap
       simulation_years += historical_years.first(years_to_simulate - simulation_years.count) if simulation_years.count < years_to_simulate && wrap
@@ -423,7 +453,6 @@ class Strategy
         result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars)
       end
       results_for_this_strategy.append(result)
-      # puts simulation_years.map{|r| r[:year]}.join(', ')
     end
     return results_for_this_strategy
   end
@@ -471,7 +500,7 @@ class Strategy
     return strategy_class
   end
 
-  def self.convert_years(year_hashes, options)
+  def self.convert_years(year_hashes, options, life_expectancy)
     # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
     year_objs = []
     prior_year_obj = nil
@@ -482,7 +511,7 @@ class Strategy
       age = options[:age_at_start] + idx
       years_remaining = options[:years_to_simulate] - idx
       year_hash = year_hashes[idx] || prior_year_hash
-      year_obj = get_strategy_class(year_hash[:strategy_name]).new(year_hash: year_hash, prior_year: prior_year_obj, year_num: year_num, age: age, years_remaining: years_remaining)
+      year_obj = get_strategy_class(year_hash[:strategy_name]).new(year_hash: year_hash, prior_year: prior_year_obj, year_num: year_num, age: age, years_remaining: years_remaining, life_expectancy: life_expectancy)
       year_objs.append(year_obj)
       prior_year_hash = year_hash
       prior_year_obj = year_obj
@@ -492,7 +521,7 @@ class Strategy
 end
 
 class YearStrategy
-  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount
+  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :life_expectancy
 
   def self.get_arg_value(year_hash:, prior_year:, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
@@ -505,11 +534,12 @@ class YearStrategy
     return nil
   end
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     @strategy_name = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :strategy_name)
     @year_num = year_num
     @age = age
     @years_remaining = years_remaining
+    @life_expectancy = life_expectancy
     @additional_income = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :additional_income, required: false)
     @additional_spend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :additional_spend, required: false)
     @min_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :min_withdrawal, required: false)
@@ -525,7 +555,6 @@ class YearStrategy
   def make_withdrawal(withdrawal_request, wealth)
     withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
     self.withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    # puts "Withdrawing #{withdrawn_amount}"
     return withdrawn_amount
   end
 
@@ -533,16 +562,12 @@ class YearStrategy
     # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
     raise "Method withdrawal not implemented on class `#{self.class}`"
   end
-
-  def pmt
-    # Several strategies use the PMT formula, but it may be easier to just put the exact version each uses in its own class rather than try to code a generic version
-  end
 end
 
 class Accumulation < YearStrategy
   attr_accessor :contribution_amount
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @contribution_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :contribution_amount)
   end
@@ -550,7 +575,6 @@ class Accumulation < YearStrategy
   def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year)
     return 0 if contribution_amount <= 0 # Should we allow negative amounts here?
     contributed_amount = wealth.contribute(contribution_amount)
-    # puts "Contributing #{contributed_amount}"
     return contributed_amount
   end
 end
@@ -558,7 +582,7 @@ end
 class ConstantDollar < YearStrategy
   attr_accessor :amount_to_withdrawal
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @amount_to_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :amount_to_withdrawal)
   end
@@ -572,7 +596,7 @@ end
 class ConstantPercentage < YearStrategy
   attr_accessor :withdrawal_percentage
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_percentage, default: 0.04) # TODO: Support whole number percentages in the json file, eg 4% vs 0.04
   end
@@ -586,7 +610,7 @@ end
 class OneOverN < YearStrategy
   attr_accessor :target_end_portfolio_value
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @target_end_portfolio_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :target_end_portfolio_value, default: 0)
   end
@@ -607,7 +631,7 @@ end
 class VariablePercentageWithdrawal < YearStrategy
   attr_accessor :stocks_growth_trend, :bonds_growth_trend, :future_value
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     # Some variables we may want:
     # age_at_end, 100 by default
@@ -616,6 +640,7 @@ class VariablePercentageWithdrawal < YearStrategy
     # future_value, default to 0
     # max_percentage, min_percentage
 
+    # TODO: Handle all cash portfolio
     # TODO: Create two versions of percent config variables, and allow use of either.  _pct for 4 and _fraction for 0.04
     @bonds_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :bonds_growth_trend, default: 0.019) # TODO: Figure out how to support 1.9 vs 0.019 in the json
     @stocks_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :stocks_growth_trend, default: 0.050)
@@ -628,7 +653,6 @@ class VariablePercentageWithdrawal < YearStrategy
     bonds_pct = wealth.find_allocation(:bonds)
     investments_stocks_pct = stocks_pct / (stocks_pct + bonds_pct)
     investments_bonds_pct = bonds_pct / (stocks_pct + bonds_pct)
-    # puts "wealth.total: #{wealth.total.dollars}, stocks_pct: #{stocks_pct}, bonds_pct: #{bonds_pct}, investments_stocks_pct: #{investments_stocks_pct}, investments_bonds_pct: #{investments_bonds_pct}, stocks_growth_trend: #{stocks_growth_trend}, bonds_growth_trend: #{bonds_growth_trend}"
     return (investments_stocks_pct * stocks_growth_trend) + (investments_bonds_pct * bonds_growth_trend)
   end
 
@@ -642,7 +666,6 @@ class VariablePercentageWithdrawal < YearStrategy
     return 0 if rate.zero?
     num_payments = years_remaining
     withdrawal_percentage = pmt(rate, num_payments)
-    # puts "rate: #{rate}, num_payments: #{num_payments}, withdrawal_percentage: #{withdrawal_percentage}"
     return withdrawal_percentage
   end
 
@@ -656,7 +679,7 @@ end
 class DynamicSafeWithdrawalRate < YearStrategy
   attr_accessor :roi_assumption, :inflation_assumption
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @roi_assumption = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :roi_assumption, default: 0.06)
     @inflation_assumption = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :inflation_assumption, default: 0.02)
@@ -677,7 +700,7 @@ end
 class Endowment < YearStrategy
   attr_accessor :withdrawal_percentage, :portfolio_value_weight, :portfolio_value_percentage, :previous_year_weight
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @portfolio_value_weight = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :portfolio_value_weight, default: 0.3)
     @portfolio_value_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :portfolio_value_percentage, default: 0.05)
@@ -699,7 +722,7 @@ class GuytonKlinger < YearStrategy
   attr_accessor
   # TODO: Implement
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     raise "GuytonKlinger is not implemented"
   end
@@ -712,7 +735,7 @@ end
 class NinityFivePercentRule < YearStrategy
   attr_accessor :withdrawal_percentage, :prior_year_min_percentage
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :withdrawal_percentage, default: 0.04)
     @prior_year_min_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :prior_year_min_percentage, default: 0.95)
@@ -726,8 +749,6 @@ class NinityFivePercentRule < YearStrategy
                            [(withdrawal_percentage * wealth.total.dollars), (prior_year_min_percentage * prior_year.withdrawn_amount)].max
                          end
 
-    puts "withdrawal_request: #{withdrawal_request}"
-
     return make_withdrawal(withdrawal_request, wealth)
   end
 end
@@ -735,7 +756,7 @@ end
 class CapeBased < YearStrategy
   attr_accessor :base_withdrawal_percentage, :cape_multiplier
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_percentage, default: 0.04)
     @cape_multiplier = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :cape_multiplier, default: 0.04)
@@ -757,7 +778,7 @@ end
 class SensibleWithdrawals < YearStrategy
   attr_accessor :withdrawal_percentage, :extra_withdrawal_rate, :base_withdrawal_amount
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     # TODO: Confirm that the base withdrawl is a fixed dollar amount and not a percentage of current portfolio
     @base_withdrawal_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_amount, default: 50_000)
@@ -784,43 +805,72 @@ class SensibleWithdrawals < YearStrategy
       withdrawal_request = base_withdrawal_amount
     end
 
-    puts "withdrawal_request: #{withdrawal_request}"
     return make_withdrawal(withdrawal_request, wealth)
   end
 end
 
 class HebelerAutopilot1 < YearStrategy
-  attr_accessor
-  # TODO: Implement
+  attr_accessor :base_withdrawal_percentage, :prior_year_percent, :life_expectancy_source, :age_adder, :life_expectancy_adder
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
-    raise "HebelerAutopilot1 is not implemented"
+    # TODO: Allow using RMD or years_remaining
+    @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_percentage, default: 0.04)
+    @prior_year_percent = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :prior_year_percent, default: 0.50)
+    @life_expectancy_source = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :life_expectancy_source, default: 'irs_590_2024')
+    @age_adder = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_adder, default: 0)
+    @life_expectancy_adder = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :life_expectancy_adder, default: 0)
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year)
-    raise "HebelerAutopilot1 is not implemented"
+  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year)
+    # 0.5 x (Last year's withdrawal amount x (1 + Inflation %) + Last year's ending balance / RMD)
+
+    if prior_year.nil? || prior_year.withdrawn_amount.nil?
+      withdrawal_request = wealth.total.dollars * base_withdrawal_percentage
+    else
+      withdrawal_request = (prior_year_percent * prior_year.withdrawn_amount) + ((1 - prior_year_percent) * wealth.total.dollars / life_expectancy.for_age(age, life_expectancy_source))
+    end
+
+    return make_withdrawal(withdrawal_request, wealth)
   end
 end
 
 class HebelerAutopilot2 < YearStrategy
-  attr_accessor
-  # TODO: Implement
+  attr_accessor :base_withdrawal_percentage, :prior_year_percent, :assumed_annual_rate, :life_expectancy_source, :age_adder, :life_expectancy_adder
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
-    raise "HebelerAutopilot2 is not implemented"
+    # TODO: Allow using RMD or years_remaining
+    @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_percentage, default: 0.04)
+    @prior_year_percent = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :prior_year_percent, default: 0.50)
+    @assumed_annual_rate = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :assumed_annual_rate, default: 0.025)
+    @life_expectancy_source = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :life_expectancy_source, default: 'irs_590_2024')
+    @age_adder = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :age_adder, default: 0)
+    @life_expectancy_adder = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :life_expectancy_adder, default: 0)
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year)
-    raise "HebelerAutopilot2 is not implemented"
+  def pmt(assumed_annual_rate, remaining_years, wealth)
+    return wealth * (assumed_annual_rate * (1 + assumed_annual_rate)**remaining_years / ((1 + assumed_annual_rate)**remaining_years - 1))
+  end
+
+  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year)
+    life_expectancy_number = life_expectancy.for_age(age + age_adder, life_expectancy_source) + life_expectancy_adder
+    if prior_year.nil? || prior_year.withdrawn_amount.nil?
+      withdrawal_request = wealth.total.dollars * base_withdrawal_percentage
+    else
+      prior_year_portion = prior_year_percent * prior_year.withdrawn_amount
+      current_year_portion = (1 - prior_year_percent) * pmt(assumed_annual_rate, life_expectancy_number, wealth.total.dollars)
+      withdrawal_request = prior_year_portion + current_year_portion
+    end
+
+    return make_withdrawal(withdrawal_request, wealth)
   end
 end
 
 class VanguardDynamicSpending < YearStrategy
   attr_accessor :base_withdrawal_percentage, :max_withdrawal_decrease_percentage, :max_withdrawal_increase_percentage
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, prior_year: nil)
     super
     @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :base_withdrawal_percentage, default: 0.04)
     @max_withdrawal_decrease_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, arg_name: :max_withdrawal_decrease_percentage, default: 0.025)
@@ -828,7 +878,6 @@ class VanguardDynamicSpending < YearStrategy
   end
 
   def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year)
-    # puts "prior_year: #{prior_year.inspect}"
     potential_withdrawal_request = wealth.total.dollars * base_withdrawal_percentage
 
     if prior_year.nil? || prior_year.withdrawn_amount.nil?
@@ -836,7 +885,6 @@ class VanguardDynamicSpending < YearStrategy
     else
       min_allowed_withdrawal_amount = prior_year.withdrawn_amount * (1 - max_withdrawal_decrease_percentage)
       max_allowed_withdrawal_amount = prior_year.withdrawn_amount * (1 + max_withdrawal_increase_percentage)
-      puts "min_allowed_withdrawal_amount: #{min_allowed_withdrawal_amount}, max_allowed_withdrawal_amount: #{max_allowed_withdrawal_amount}, potential_withdrawal_request: #{potential_withdrawal_request}"
       withdrawal_request = potential_withdrawal_request.clamp(min_allowed_withdrawal_amount..max_allowed_withdrawal_amount)
     end
 
