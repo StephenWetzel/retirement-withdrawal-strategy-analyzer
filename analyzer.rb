@@ -19,7 +19,7 @@ OptionParser.new do |opts|
   # TODO: Allow optional year at start instead of age at start
   opts.on('-y YEARS', '--years_to_simulate YEARS', Integer, 'How many years to simulate')
   opts.on('-w WEALTH', '--starting_wealth WEALTH', Integer, 'Wealth at start of simulation')
-  opts.on('-m MAX', '--max_simulations MAX', Integer, 'Max number of simulations to run')
+  opts.on('-m MAX', '--max_runs MAX', Integer, 'Number of retirement runs to simulate per strategy')
   opts.on('-s PATTERN', '--simulation_pattern PATTERN', String, 'Source of market data', '(normal, normal_with_wrap, reverse, reverse_with_wrap)')
   opts.on('-p PATH', '--strategy_path PATH', String, 'Path to strategy files to simulate')
   opts.on('--allocation ALLOCATION', Array, 'Portfolio allocation in the form of stocks,bonds,cash as percentages.', 'Example: --allocation 80,15,5') { |y| y.map &:to_f }
@@ -31,6 +31,9 @@ OptionParser.new do |opts|
   opts.on('--life_expectancy_data_filename FILENAME', String, 'File that contains the life expectancy data')
   opts.on('--descriptions', TrueClass, 'Show withdrawal strategy descriptions')
   opts.on('--quiet', TrueClass, 'Suppress all output')
+  opts.on('--jump_chance CHANCE', Integer, 'When using the random walk pattern, there is a 1 in x chance of jumping to a random year after every year')
+  opts.on('--seed SEED', Integer, 'The seed used by the random number generator.  Using the same seed will produce the same results.')
+
 end.parse!(into: options)
 # TODO: Aliases for some common variations of these?
 
@@ -43,6 +46,7 @@ options[:results_detail_level] ||= 1
 options[:cash_interest_percentage] ||= 0.015
 options[:historical_market_data_filename] ||= 'historical_market_data.csv'
 options[:life_expectancy_data_filename] ||= 'life_expectancy_data.csv'
+options[:seed] ||= Random.rand(100_000)
 # TODO: Validate options
 # TODO: Should there be an options class?
 puts "Options: #{options}" unless options[:quiet]
@@ -50,7 +54,7 @@ raise "Allocation must add up to 100% #{options[:allocation]}" if options[:alloc
 Money.display_cents = false if options[:no_cents]
 
 def load_strategies(options)
-  historical_returns = HistoricalReturns.new(options[:historical_market_data_filename])
+  # historical_returns = HistoricalReturns.new(options[:historical_market_data_filename])
   life_expectancy = LifeExpectancy.new(options[:life_expectancy_data_filename])
 
   load_path = options[:strategy_path]
@@ -62,14 +66,14 @@ def load_strategies(options)
     files_to_load = Dir[load_pattern]
   end
   files_to_load.each do |file_to_load|
-    strategies.append(load_strategy(file_to_load, options, historical_returns, life_expectancy))
+    strategies.append(load_strategy(file_to_load, options, life_expectancy))
   end
   puts "Loaded #{strategies.count} strategies" unless options[:quiet]
   return strategies
 end
 
-def load_strategy(file_to_load, options, historical_returns, life_expectancy)
-  strat = Strategy.new(File.read(file_to_load), options, historical_returns, life_expectancy)
+def load_strategy(file_to_load, options, life_expectancy)
+  strat = Strategy.new(File.read(file_to_load), options, life_expectancy)
   return strat
 end
 

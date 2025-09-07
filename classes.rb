@@ -325,6 +325,22 @@ class DataLoader
 end
 
 class HistoricalReturns < DataLoader
+  def first_year
+    @first_year ||= data.first[:year]
+  end
+
+  def last_year
+    @last_year ||= data.last[:year]
+  end
+
+  def for_year(year)
+    # data.filter { |returns| returns[:year] == year }.first
+    year_idx = year - first_year
+    selected_year = data[year_idx]
+    raise "Year not found #{year}" if selected_year.nil?
+    raise "Incorrect year found" if selected_year[:year] != year
+    return selected_year
+  end
 end
 
 class LifeExpectancy < DataLoader
@@ -342,9 +358,105 @@ class LifeExpectancy < DataLoader
   end
 end
 
+class ReturnsData
+  def self.historical_returns(file_name)
+    @historical_returns ||= HistoricalReturns.new(file_name)
+  end
+
+  attr_accessor :batches, :seed
+
+  def initialize(options)
+    # Relevant options: start_years, years_to_simulate, max_runs, simulation_pattern, historical_market_data_filename
+    @seed = options[:seed]
+    @historical_market_data_filename = options[:historical_market_data_filename]
+    @batches = generate_returns(options)
+  end
+
+  def historical_returns
+    self.class.historical_returns(@historical_market_data_filename)
+  end
+
+  def rng
+    @rng ||= Random.new(seed)
+  end
+
+  def generate_returns(options)
+    start_years = options[:start_years]
+    years_to_simulate = options[:years_to_simulate]
+    max_runs = options[:max_runs]
+    jump_chance = options[:jump_chance]
+    file_name = options[:historical_market_data_filename]
+
+    if options[:simulation_pattern] == 'normal'
+      return generate_historical_returns(false, :forward, start_years, years_to_simulate, file_name)
+    elsif options[:simulation_pattern] == 'normal_with_wrap'
+      return generate_historical_returns(true, :forward, start_years, years_to_simulate, file_name)
+    elsif options[:simulation_pattern] == 'reverse'
+      return generate_historical_returns(false, :backwards, start_years, years_to_simulate, file_name)
+    elsif options[:simulation_pattern] == 'reverse_with_wrap'
+      return generate_historical_returns(true, :backwards, start_years, years_to_simulate, file_name)
+    elsif options[:simulation_pattern] == 'random_walk'
+      return generate_random_walk(jump_chance, max_runs, years_to_simulate)
+    else
+      # TODO: forwards and backwards (with and without wrap), random years, random values
+      # historical years, with 1 in x chance of jumping to random year every year
+      raise "Unknown simulation pattern #{options[:simulation_pattern]}"
+    end
+  end
+
+  def generate_random_walk(jump_chance, max_runs, years_to_simulate)
+    # Choose random year, random direction
+    # Add to array, step to next year, wrap if needed
+    # Every step take 1 in jump_chance of jumping to a new random year and direction
+
+    batches = []
+    (1..max_runs).each do
+      current_batch = []
+      current_year = rng.rand(historical_returns.first_year..historical_returns.last_year)
+      direction = rng.rand(2) == 1 ? :forward : :backwards
+      (1..years_to_simulate).each do
+        current_return = historical_returns.for_year(current_year)
+        current_batch.append(current_return)
+        # TODO: Does jump_chance have to be an integer
+        if rng.rand(jump_chance).zero?
+          # Random jump
+          current_year = rng.rand(historical_returns.first_year..historical_returns.last_year)
+          direction = rng.rand(2) == 1 ? :forward : :backwards
+        else
+          # Step to new year
+          direction == :forward ? current_year += 1 : current_year -= 1
+          current_year = historical_returns.first_year if current_year > historical_returns.last_year
+          current_year = historical_returns.last_year if current_year < historical_returns.first_year
+        end
+      end
+      batches.append(current_batch)
+    end
+    return batches
+  end
+
+  def generate_historical_returns(wrap, direction, start_years, years_to_simulate, file_name)
+    # If wrap is true then we're going to go through every historical year and generate a batch of years_to_simulate length for it
+    # If wrap is false then we're going to stop when we hit the limit of available years
+    if direction == :forward
+      historical_years = historical_returns.data.each.to_a
+    elsif direction == :backwards
+      historical_years = historical_returns.data.reverse_each.to_a
+    end
+    batches = []
+    historical_years.each_with_index do |starting_year, ii|
+      next if start_years && !start_years.include?(starting_year[:year])
+      simulation_years = historical_years[ii, years_to_simulate]
+      next if simulation_years.count < years_to_simulate && !wrap
+      simulation_years += historical_years.first(years_to_simulate - simulation_years.count) if simulation_years.count < years_to_simulate && wrap
+      batches.append(simulation_years)
+    end
+    return batches
+  end
+end
+
 # Strategies, create child classes for specific strategies
 class Strategy
-  attr_accessor :years, :description, :historical_returns
+  attr_accessor :years, :description
 
   def self.show_class_descriptions
     strategy_class_mapping.each_value do |strategy_class|
@@ -371,11 +483,10 @@ class Strategy
     }
   end
 
-  def initialize(json, options, historical_returns, life_expectancy)
+  def initialize(json, options, life_expectancy)
     strat = JSON.parse(json, symbolize_names: true)
     @years = self.class.convert_years(strat[:years], options, life_expectancy)
     @description = strat[:description]
-    @historical_returns = historical_returns
     find_strategy_hash
   end
 
@@ -429,48 +540,17 @@ class Strategy
     return displayed_names
   end
 
-  def determine_simulation_year_options(options)
-    # return [wrap, direction]
-    if options[:simulation_pattern] == 'normal'
-      return [false, :forward]
-    elsif options[:simulation_pattern] == 'normal_with_wrap'
-      return [true, :forward]
-    elsif options[:simulation_pattern] == 'reverse'
-      return [false, :backwards]
-    elsif options[:simulation_pattern] == 'reverse_with_wrap'
-      return [true, :backwards]
-    else
-      # TODO: forwards and backwards (with and without wrap), random years, random values
-      # historical years, with 1 in x chance of jumping to random year every year
-      raise "Unknown simulation pattern #{options[:simulation_pattern]}"
-    end
-  end
-
   def simulate_years(options)
     start_dt = Time.now
     print display_strategy_names unless options[:quiet]
-    wrap, direction = determine_simulation_year_options(options)
-    years_to_simulate = options[:years_to_simulate]
     simulation_number = 0
     results_for_this_strategy = []
-    if direction == :forward
-      # TODO: Move this into the Data class
-      historical_years = historical_returns.data.each.to_a
-    elsif direction == :backwards
-      historical_years = historical_returns.data.reverse_each.to_a
-    end
-
-    historical_years.each_with_index do |starting_year, ii|
-      # TODO: Move this into the Data class
-      next if options[:start_years] && !options[:start_years].include?(starting_year[:year])
-      # A retirement run
+    historical_years = ReturnsData.new(options)
+    historical_years.batches.each do |retirement_run|
       simulation_number += 1
       result = Result.new(strategy: self, options: options)
       wealth = Wealth.new({ total: options[:starting_wealth], allocation: options[:allocation] })
-      simulation_years = historical_years[ii, years_to_simulate]
-      next if simulation_years.count < years_to_simulate && !wrap
-      simulation_years += historical_years.first(years_to_simulate - simulation_years.count) if simulation_years.count < years_to_simulate && wrap
-      simulation_years.each_with_index do |simulation_year, sim_year_index|
+      retirement_run.each_with_index do |simulation_year, sim_year_index|
         # A single year in this retirement run
         # TODO: Is this 0 indexed?
         result.years[sim_year_index] = {

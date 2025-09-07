@@ -7,8 +7,7 @@ require_relative "../classes"
 
 class TestStrategyFull < Minitest::Test
   def setup
-    options = { age_at_start: 40, starting_wealth: 1000000, simulation_pattern: "normal_with_wrap", years_to_simulate: 50, allocation: [80.0, 15.0, 5.0], cash_interest_percentage: 0.015, quiet: true }
-    historical_returns = HistoricalReturns.new('historical_market_data.csv')
+    options = { age_at_start: 40, starting_wealth: 1000000, simulation_pattern: "normal_with_wrap", years_to_simulate: 50, allocation: [80.0, 15.0, 5.0], cash_interest_percentage: 0.015, quiet: true, historical_market_data_filename: 'historical_market_data.csv' }
     life_expectancy = LifeExpectancy.new('life_expectancy_data.csv')
 
     four_pct_strat = {
@@ -22,7 +21,7 @@ class TestStrategyFull < Minitest::Test
         }
       ]
     }.to_json
-    four_pct_strat = Strategy.new(four_pct_strat, options, historical_returns, life_expectancy)
+    four_pct_strat = Strategy.new(four_pct_strat, options, life_expectancy)
     @four_pct_strat_results = four_pct_strat.simulate_years(options)
 
     multi_strats = {
@@ -54,7 +53,7 @@ class TestStrategyFull < Minitest::Test
         }
       ]
     }.to_json
-    multi_strats = Strategy.new(multi_strats, options, historical_returns, life_expectancy)
+    multi_strats = Strategy.new(multi_strats, options, life_expectancy)
     @multi_strats_results = multi_strats.simulate_years(options)
   end
 

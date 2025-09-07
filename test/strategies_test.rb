@@ -9,7 +9,7 @@ require_relative "../classes"
 class TestStrategy < Minitest::Test
   def setup
     accumulation_strategy_json = '{"description":"Contributing 24k per year","years":[{"strategy_name":"accumulation","contribution_amount":300,"additional_income":0,"additional_spend":0}]}'
-    @accumulation_strategy = Strategy.new(accumulation_strategy_json, { years_to_simulate: 30, age_at_start: 60 }, nil, nil)
+    @accumulation_strategy = Strategy.new(accumulation_strategy_json, { years_to_simulate: 30, age_at_start: 60 }, nil)
     @wealth_basic = Wealth.new(stocks: 1000, bonds: 1000, cash: 1000)
   end
 

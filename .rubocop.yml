@@ -17,6 +17,10 @@ Style/RedundantReturn:
 Style/ConditionalAssignment:
   Enabled: false
 
+# I prefer if else blocks to case statements
+Style/CaseLikeIf:
+  Enabled: false
+
 # I don't think these are always needed
 Layout/EmptyLineAfterGuardClause:
   Enabled: false
