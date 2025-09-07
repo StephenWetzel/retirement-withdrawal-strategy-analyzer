@@ -588,6 +588,7 @@ class Strategy
           years.map do |year|
             year.instance_variables.map do |variable|
               # Do these need to be sorted?
+              next if %i[@life_expectancy @withdrawn_amount].include? variable
               year.instance_variable_get(variable)
             end
           end
