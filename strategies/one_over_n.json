@@ -1,5 +1,6 @@
 {
   "description": "1/N",
+  "short_name": "1/N",
   "years": [
     {
       "strategy_name": "one_over_n",

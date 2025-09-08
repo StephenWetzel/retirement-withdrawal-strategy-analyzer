@@ -1,5 +1,6 @@
 {
   "description": "Variable Percentage (VPW)",
+  "short_name": "VPW",
   "years": [
     {
       "strategy_name": "variable_percentage_withdrawal",

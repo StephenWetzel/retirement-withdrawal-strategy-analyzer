@@ -1,5 +1,6 @@
 {
   "description": "vanguard_dynamic_spending",
+  "short_name": "Vanguard",
   "years": [
     {
       "strategy_name": "vanguard_dynamic_spending",

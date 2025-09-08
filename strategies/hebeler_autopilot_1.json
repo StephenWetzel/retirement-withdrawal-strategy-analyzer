@@ -1,5 +1,6 @@
 {
   "description": "Hebeler Autopilot 1",
+  "short_name": "HA 1",
   "years": [
     {
       "strategy_name": "hebeler_autopilot_1",

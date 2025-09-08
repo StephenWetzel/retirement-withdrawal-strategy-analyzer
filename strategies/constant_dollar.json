@@ -1,5 +1,6 @@
 {
   "description": "Constant dollar withdrawals of $40k",
+  "short_name": "$40k",
   "years": [
     {
       "strategy_name": "constant_dollar",

@@ -1,5 +1,6 @@
 {
   "description": "Hebeler Autopilot 2, Matching ficalc.app numbers",
+  "short_name": "HA 2 ficalc",
   "years": [
     {
       "strategy_name": "hebeler_autopilot_2",

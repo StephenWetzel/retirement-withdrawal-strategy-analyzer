@@ -1,5 +1,6 @@
 {
   "description": "Endowment",
+  "short_name": "Endowment",
   "years": [
     {
       "strategy_name": "endowment",

@@ -1,5 +1,6 @@
 {
   "description": "Sensible Withdrawals",
+  "short_name": "Sensible",
   "years": [
     {
       "strategy_name": "sensible_withdrawals",

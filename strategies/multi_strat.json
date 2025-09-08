@@ -1,5 +1,6 @@
 {
   "description": "Accumulation, then percentage, then constant dollar",
+  "short_name": "Multi",
   "years": [
     {
       "strategy_name": "accumulation",

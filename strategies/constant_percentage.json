@@ -1,5 +1,6 @@
 {
   "description": "Constant 4% withdrawals",
+  "short_name": "4% Rule",
   "years": [
     {
       "strategy_name": "constant_percentage",

@@ -1,5 +1,6 @@
 {
   "description": "Dynamic SWR",
+  "short_name": "Dynamic SWR",
   "years": [
     {
       "strategy_name": "dynamic_safe_withdrawal_rate",

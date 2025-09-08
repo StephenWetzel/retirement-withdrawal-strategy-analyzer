@@ -1,5 +1,6 @@
 {
   "description": "CAPE based withdrawals",
+  "short_name": "CAPE",
   "years": [
     {
       "strategy_name": "cape_based",
