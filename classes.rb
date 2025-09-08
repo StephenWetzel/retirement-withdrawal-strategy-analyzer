@@ -22,9 +22,114 @@ module ArrayStats
   end
 end
 
+module StringColors
+  refine String do
+    # rubocop:disable Style/SingleLineMethods
+    def basic_color(code)
+      "\e[#{code}m#{self}\e[0m"
+    end
+
+    def basic_fg_color(code)
+      "\e[#{code}m#{self}\e[39m"
+    end
+
+    def basic_bg_color(code)
+      "\e[#{code}m#{self}\e[49m"
+    end
+
+    def eight_bit_fg_color(code)
+      "\e[38:5:#{code}m#{self}\e[39m"
+    end
+
+    def eight_bit_bg_color(code)
+      "\e[48:5:#{code}m#{self}\e[49m"
+    end
+
+    def black;   basic_fg_color(30) end
+    def red;     basic_fg_color(31) end
+    def green;   basic_fg_color(32) end
+    def brown;   basic_fg_color(33) end
+    def blue;    basic_fg_color(34) end
+    def magenta; basic_fg_color(35) end
+    def cyan;    basic_fg_color(36) end
+    def gray;    basic_fg_color(37) end
+
+    def bg_black;   basic_bg_color(40) end
+    def bg_red;     basic_bg_color(41) end
+    def bg_green;   basic_bg_color(42) end
+    def bg_brown;   basic_bg_color(43) end
+    def bg_blue;    basic_bg_color(44) end
+    def bg_magenta; basic_bg_color(45) end
+    def bg_cyan;    basic_bg_color(46) end
+    def bg_gray;    basic_bg_color(47) end
+
+    def bg_gray_1;  eight_bit_bg_color(232) end
+    def bg_gray_2;  eight_bit_bg_color(233) end
+    def bg_gray_3;  eight_bit_bg_color(234) end
+    def bg_gray_4;  eight_bit_bg_color(235) end
+    def bg_gray_5;  eight_bit_bg_color(236) end
+    def bg_gray_6;  eight_bit_bg_color(237) end
+    def bg_gray_7;  eight_bit_bg_color(238) end
+    def bg_gray_8;  eight_bit_bg_color(239) end
+    def bg_gray_9;  eight_bit_bg_color(240) end
+    def bg_gray_10; eight_bit_bg_color(241) end
+    def bg_gray_11; eight_bit_bg_color(242) end
+    def bg_gray_12; eight_bit_bg_color(243) end
+    def bg_gray_13; eight_bit_bg_color(244) end
+    def bg_gray_14; eight_bit_bg_color(245) end
+    def bg_gray_15; eight_bit_bg_color(246) end
+    def bg_gray_16; eight_bit_bg_color(247) end
+    def bg_gray_17; eight_bit_bg_color(248) end
+    def bg_gray_18; eight_bit_bg_color(249) end
+    def bg_gray_19; eight_bit_bg_color(250) end
+    def bg_gray_20; eight_bit_bg_color(251) end
+    def bg_gray_21; eight_bit_bg_color(252) end
+    def bg_gray_22; eight_bit_bg_color(253) end
+    def bg_gray_23; eight_bit_bg_color(254) end
+    def bg_gray_24; eight_bit_bg_color(255) end
+
+    def fg_gray_1;  eight_bit_fg_color(232) end
+    def fg_gray_2;  eight_bit_fg_color(233) end
+    def fg_gray_3;  eight_bit_fg_color(234) end
+    def fg_gray_4;  eight_bit_fg_color(235) end
+    def fg_gray_5;  eight_bit_fg_color(236) end
+    def fg_gray_6;  eight_bit_fg_color(237) end
+    def fg_gray_7;  eight_bit_fg_color(238) end
+    def fg_gray_8;  eight_bit_fg_color(239) end
+    def fg_gray_9;  eight_bit_fg_color(240) end
+    def fg_gray_10; eight_bit_fg_color(241) end
+    def fg_gray_11; eight_bit_fg_color(242) end
+    def fg_gray_12; eight_bit_fg_color(243) end
+    def fg_gray_13; eight_bit_fg_color(244) end
+    def fg_gray_14; eight_bit_fg_color(245) end
+    def fg_gray_15; eight_bit_fg_color(246) end
+    def fg_gray_16; eight_bit_fg_color(247) end
+    def fg_gray_17; eight_bit_fg_color(248) end
+    def fg_gray_18; eight_bit_fg_color(249) end
+    def fg_gray_19; eight_bit_fg_color(250) end
+    def fg_gray_20; eight_bit_fg_color(251) end
+    def fg_gray_21; eight_bit_fg_color(252) end
+    def fg_gray_22; eight_bit_fg_color(253) end
+    def fg_gray_23; eight_bit_fg_color(254) end
+    def fg_gray_24; eight_bit_fg_color(255) end
+
+    def bold;           "\e[1m#{self}\e[22m" end
+    def italic;         "\e[3m#{self}\e[23m" end
+    def underline;      "\e[4m#{self}\e[24m" end
+    def blink;          "\e[5m#{self}\e[25m" end
+    def reverse_color;  "\e[7m#{self}\e[27m" end
+    def strike;         "\e[9m#{self}\e[29m" end
+    # rubocop:enable Style/SingleLineMethods
+  end
+end
+
 module TextHelper
   def find_format_string(input)
     "%#{input.to_s.length}s"
+  end
+
+  def find_format_string_for_dollars(input)
+    find_format_string(Money.new(input).to_s)
   end
 end
 
@@ -182,6 +287,7 @@ end
 # A collection of Result objects
 class Results
   using ArrayStats
+  using StringColors
   include TextHelper
   attr_accessor :result_hashes, :options
 
@@ -191,7 +297,7 @@ class Results
   end
 
   def add_result(strategy, results_for_this_strategy)
-    result_hashes[strategy.find_strategy_hash] = results_for_this_strategy
+    result_hashes[strategy.strategy_hash] = results_for_this_strategy
   end
 
   def overall_superlatives
@@ -203,6 +309,7 @@ class Results
           superlatives[:overall_min_wealth] = result.stats[:min_wealth].dollars if result.stats[:min_wealth].dollars < superlatives[:overall_min_wealth]
           superlatives[:overall_max_withdrawal] = result.stats[:max_withdrawal].dollars if result.stats[:max_withdrawal].dollars > superlatives[:overall_max_withdrawal]
           superlatives[:overall_min_withdrawal] = result.stats[:min_withdrawal].dollars if result.stats[:min_withdrawal].dollars < superlatives[:overall_min_withdrawal]
+          superlatives[:overall_longest_strat_short_name] = result.strategy.short_name.to_s if result.strategy.short_name.to_s.length > superlatives[:overall_longest_strat_short_name].to_s.length
         end
       end
       superlatives
@@ -215,20 +322,33 @@ class Results
     # A summary of each strategy
     puts "\nSummary results for strategies:"
     result_hashes.each do |strategy_hash, results|
-      wealth_format = find_format_string(overall_superlatives[:overall_max_wealth])
-      withdrawal_format = find_format_string(overall_superlatives[:overall_max_withdrawal])
-      # TODO: Make this 35 dynamic
-      result_string = "#{format('%35s', results.first.strategy.display_strategy_names)} (#{strategy_hash}) - "
+      strategy = results.first.strategy
+      wealth_format = find_format_string_for_dollars(overall_superlatives[:overall_max_wealth])
+      withdrawal_format = find_format_string_for_dollars(overall_superlatives[:overall_max_withdrawal])
+      name_format = find_format_string(overall_superlatives[:overall_longest_strat_short_name])
+      result_string = "#{format('%2d', strategy.strategy_num)} #{strategy_hash} #{format(name_format, strategy.short_name)} - "
       # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
       # TODO: Combine all these maps/selects into one loop
       num_zero_runs = results.select { |result| result.stats[:min_wealth].dollars <= 0 }.count
+      # median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth].dollars }.median)
+      # median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth].dollars }.median)
       # TODO: This median of medians approach is not the same thing as a median of all sim years
-      median_min_wealth = Money.new(results.map { |result| result.stats[:min_wealth].dollars }.median)
-      median_max_wealth = Money.new(results.map { |result| result.stats[:max_wealth].dollars }.median)
       median_withdrawal = Money.new(results.map { |result| result.stats[:median_withdrawal].dollars }.median)
       min_withdrawal = Money.new(results.map { |result| result.stats[:min_withdrawal].dollars }.min)
       max_withdrawal = Money.new(results.map { |result| result.stats[:max_withdrawal].dollars }.max)
-      result_string += "num_zero_runs: #{format('%3s', num_zero_runs)}, median_min_wealth: #{format(wealth_format, median_min_wealth)}, median_max_wealth: #{format(wealth_format, median_max_wealth)}, min_withdrawal: #{format(withdrawal_format, min_withdrawal)}, max_withdrawal: #{format(withdrawal_format, max_withdrawal)}, median_withdrawal: #{format(withdrawal_format, median_withdrawal)}"
+      min_final_wealth = Money.new(results.map { |result| result.stats[:final_wealth].dollars }.min)
+      median_final_wealth = Money.new(results.map { |result| result.stats[:final_wealth].dollars }.median)
+      max_final_wealth = Money.new(results.map { |result| result.stats[:final_wealth].dollars }.max)
+      # TODO: Allow showing these as ratios to the median strategy
+      num_zero_runs = num_zero_runs > 0 ? format('%3s', num_zero_runs).red : format('%3s', num_zero_runs)
+      # result_string += "Zero runs: #{format('%3s', num_zero_runs)}/#{results.count}"
+      result_string += "Zero runs: #{num_zero_runs}/#{results.count}"
+      # result_string += ", Wealth - Median Min: #{format(wealth_format, median_min_wealth)}, Median Max: #{format(wealth_format, median_max_wealth)}"
+      result_string += ", Min Final: #{format(wealth_format, min_final_wealth)}, Median Final: #{format(wealth_format, median_final_wealth)}, Max Final: #{format(wealth_format, max_final_wealth)}"
+      result_string += ", Withdrawals - Min: #{format(withdrawal_format, min_withdrawal)}, Max: #{format(withdrawal_format, max_withdrawal)}, Median: #{format(withdrawal_format, median_withdrawal)}"
+      # TODO: Handle setting colors inside these lines without resetting the bg color
+      result_string = strategy.strategy_num % 2 == 0 ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
+
       puts result_string
       # TODO: Color output?
     end
@@ -236,8 +356,8 @@ class Results
 
   def display_runs
     # Results of every run (starting year)
-    wealth_format = find_format_string(overall_superlatives[:overall_max_wealth])
-    withdrawal_format = find_format_string(overall_superlatives[:overall_max_withdrawal])
+    wealth_format = find_format_string_for_dollars(overall_superlatives[:overall_max_wealth])
+    withdrawal_format = find_format_string_for_dollars(overall_superlatives[:overall_max_withdrawal])
     result_hashes.each do |strategy_hash, results|
       puts "\nResults for every run in strategy: #{results.first.strategy.display_strategy_names} (#{strategy_hash})"
       results.each do |result|
@@ -286,6 +406,7 @@ class Result
       # stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
 
       stats_hash = { min_wealth: Money.new(starting_wealths.min), max_wealth: Money.new(ending_wealths.max), mean_wealth: Money.new(ending_wealths.mean.round(2)), median_wealth: Money.new(ending_wealths.median.round(2)) }
+      stats_hash.merge!({ final_wealth: Money.new(starting_wealths.last) })
       stats_hash.merge!({ min_withdrawal: Money.new(withdrawals.min), max_withdrawal: Money.new(withdrawals.max), mean_withdrawal: Money.new(withdrawals.mean.round(2)), median_withdrawal: Money.new(withdrawals.median.round(2)) })
       stats_hash
     end
@@ -298,8 +419,8 @@ class Result
   def display_all_years
     puts "\nRun starting at #{years.first[:year]}"
     # TODO: Same spacing for all runs? Can use overall_superlatives on results, have to pass in
-    wealth_format = find_format_string(stats[:max_wealth])
-    withdrawal_format = find_format_string(stats[:max_withdrawal])
+    wealth_format = find_format_string_for_dollars(stats[:max_wealth])
+    withdrawal_format = find_format_string_for_dollars(stats[:max_withdrawal])
     years.each do |year|
       # TODO: Age
       puts "Year #{year[:year]} - Age #{format('%3s', year[:age])} - Starting Wealth: #{format(wealth_format, year[:starting_wealth])}, Withdrawal: #{format(withdrawal_format, year[:withdrawal])}, Ending Wealth: #{format(wealth_format, year[:ending_wealth])}"
@@ -388,13 +509,13 @@ class ReturnsData
     file_name = options[:historical_market_data_filename]
 
     if options[:simulation_pattern] == 'normal'
-      return generate_historical_returns(false, :forward, start_years, years_to_simulate, file_name)
+      return generate_historical_returns(false, :forward, start_years, years_to_simulate)
     elsif options[:simulation_pattern] == 'normal_with_wrap'
-      return generate_historical_returns(true, :forward, start_years, years_to_simulate, file_name)
+      return generate_historical_returns(true, :forward, start_years, years_to_simulate)
     elsif options[:simulation_pattern] == 'reverse'
-      return generate_historical_returns(false, :backwards, start_years, years_to_simulate, file_name)
+      return generate_historical_returns(false, :backwards, start_years, years_to_simulate)
     elsif options[:simulation_pattern] == 'reverse_with_wrap'
-      return generate_historical_returns(true, :backwards, start_years, years_to_simulate, file_name)
+      return generate_historical_returns(true, :backwards, start_years, years_to_simulate)
     elsif options[:simulation_pattern] == 'random_walk'
       return generate_random_walk(jump_chance, max_runs, years_to_simulate)
     else
@@ -434,7 +555,7 @@ class ReturnsData
     return batches
   end
 
-  def generate_historical_returns(wrap, direction, start_years, years_to_simulate, file_name)
+  def generate_historical_returns(wrap, direction, start_years, years_to_simulate)
     # If wrap is true then we're going to go through every historical year and generate a batch of years_to_simulate length for it
     # If wrap is false then we're going to stop when we hit the limit of available years
     if direction == :forward
@@ -456,7 +577,7 @@ end
 
 # Strategies, create child classes for specific strategies
 class Strategy
-  attr_accessor :years, :description
+  attr_accessor :years, :description, :short_name, :strategy_num
 
   def self.show_class_descriptions
     strategy_class_mapping.each_value do |strategy_class|
@@ -483,11 +604,13 @@ class Strategy
     }
   end
 
-  def initialize(json, options, life_expectancy)
+  def initialize(json, options, life_expectancy, strategy_num)
     strat = JSON.parse(json, symbolize_names: true)
     @years = self.class.convert_years(strat[:years], options, life_expectancy)
     @description = strat[:description]
-    find_strategy_hash
+    @short_name = strat[:short_name]
+    @strategy_num = strategy_num
+    strategy_hash
   end
 
   def get_year(year_num)
@@ -497,12 +620,12 @@ class Strategy
     return years[year_num - 1]
   end
 
-  def find_strategy_hash
+  def strategy_hash
     # Find hash
     # Check hash if present, and if they mismatch, create a new file and warn
     # Save hash to file if not already present
     # TODO: Convert to full alphanumeric space
-    return (Digest::SHA256.hexdigest significant_properties.to_s)[0..9]
+    @strategy_hash ||= (Digest::SHA256.hexdigest significant_properties.to_s)[0..9]
   end
 
   def strategy_name_hashes
@@ -542,7 +665,7 @@ class Strategy
 
   def simulate_years(options)
     start_dt = Time.now
-    print display_strategy_names unless options[:quiet]
+    print "#{format('%2d', strategy_num)} #{strategy_hash} #{short_name} - #{display_strategy_names}" unless options[:quiet]
     simulation_number = 0
     results_for_this_strategy = []
     historical_years = ReturnsData.new(options)

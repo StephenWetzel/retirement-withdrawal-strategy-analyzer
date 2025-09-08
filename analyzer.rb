@@ -66,14 +66,14 @@ def load_strategies(options)
     files_to_load = Dir[load_pattern]
   end
   files_to_load.each do |file_to_load|
-    strategies.append(load_strategy(file_to_load, options, life_expectancy))
+    strategies.append(load_strategy(file_to_load, options, life_expectancy, strategies.count))
   end
   puts "Loaded #{strategies.count} strategies" unless options[:quiet]
   return strategies
 end
 
-def load_strategy(file_to_load, options, life_expectancy)
-  strat = Strategy.new(File.read(file_to_load), options, life_expectancy)
+def load_strategy(file_to_load, options, life_expectancy, strategy_num)
+  strat = Strategy.new(File.read(file_to_load), options, life_expectancy, strategy_num)
   return strat
 end
 

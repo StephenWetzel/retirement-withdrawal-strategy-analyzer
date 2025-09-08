@@ -21,7 +21,7 @@ class TestStrategyFull < Minitest::Test
         }
       ]
     }.to_json
-    four_pct_strat = Strategy.new(four_pct_strat, options, life_expectancy)
+    four_pct_strat = Strategy.new(four_pct_strat, options, life_expectancy, 1)
     @four_pct_strat_results = four_pct_strat.simulate_years(options)
 
     multi_strats = {
@@ -53,7 +53,7 @@ class TestStrategyFull < Minitest::Test
         }
       ]
     }.to_json
-    multi_strats = Strategy.new(multi_strats, options, life_expectancy)
+    multi_strats = Strategy.new(multi_strats, options, life_expectancy, 1)
     @multi_strats_results = multi_strats.simulate_years(options)
   end
 
