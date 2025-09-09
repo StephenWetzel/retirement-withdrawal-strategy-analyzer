@@ -5,5 +5,6 @@
   "years_to_simulate": 50,
   "strategy_path": "strategies",
   "allocation": [80, 15, 5],
-  "cash_interest_percentage": 0.015
+  "cash_interest_percentage": 0.015,
+  "jump_chance": 10
 }

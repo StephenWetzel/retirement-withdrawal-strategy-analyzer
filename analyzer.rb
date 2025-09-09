@@ -7,7 +7,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250906)'
+VERSION = '0.1 (20250908)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -33,6 +33,8 @@ OptionParser.new do |opts|
   opts.on('--quiet', TrueClass, 'Suppress all output')
   opts.on('--jump_chance CHANCE', Integer, 'When using the random walk pattern, there is a 1 in x chance of jumping to a random year after every year')
   opts.on('--seed SEED', Integer, 'The seed used by the random number generator.  Using the same seed will produce the same results.')
+  opts.on('--global_min_withdrawal AMOUNT', Integer, 'Minimum withdrawal limit to be used for all strategies, in addition to any withdrawal limit specified in the strategy.')
+  opts.on('--global_max_withdrawal AMOUNT', Integer, 'Maximum withdrawal limit to be used for all strategies, in addition to any withdrawal limit specified in the strategy.')
 
 end.parse!(into: options)
 # TODO: Aliases for some common variations of these?
@@ -47,6 +49,7 @@ options[:cash_interest_percentage] ||= 0.015
 options[:historical_market_data_filename] ||= 'historical_market_data.csv'
 options[:life_expectancy_data_filename] ||= 'life_expectancy_data.csv'
 options[:seed] ||= Random.rand(100_000)
+options[:max_runs] ||= 100
 # TODO: Validate options
 # TODO: Should there be an options class?
 puts "Options: #{options}" unless options[:quiet]
@@ -100,6 +103,6 @@ end
 
 # TODO: Hold at end and ask user if they want to do anything else
 # Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
-
+# Show details stats for 1 strat, 1%/10% percentile (top and bottom) withdrawal, wealth
 puts "\n\nDone\n" unless options[:quiet]
 
