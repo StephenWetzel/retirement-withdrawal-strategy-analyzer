@@ -812,7 +812,7 @@ class YearStrategy
   attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :life_expectancy, :global_min_withdrawal, :global_max_withdrawal
   # TODO: In each subclass document all parameters and give a way to display them in UI, loop over strategy_class_mapping
 
-  def self.get_arg_value(year_hash:, prior_year:, default_values:, gradient_for_year:, arg_name:, required: true, default: nil)
+  def self.get_arg_value(year_hash:, prior_year:, default_values: {}, gradient_for_year: {}, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
 
     return prior_year.send(arg_name) if year_hash&.[](arg_name) == 'same' && !prior_year.nil?
@@ -826,7 +826,7 @@ class YearStrategy
     return nil
   end
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     @strategy_name = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :strategy_name)
     @year_num = year_num
     @age = age
@@ -874,7 +874,7 @@ class Accumulation < YearStrategy
   @class_description = "This is just contributing to your portfolio, with no withdrawals."
   attr_accessor :contribution_amount
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @contribution_amount = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :contribution_amount)
   end
@@ -891,7 +891,7 @@ class ConstantDollar < YearStrategy
   @class_description = "Withdrawal the same number of dollars every year, adjusted for inflation."
   attr_accessor :amount_to_withdrawal
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @amount_to_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :amount_to_withdrawal)
   end
@@ -907,7 +907,7 @@ class ConstantPercentage < YearStrategy
   @class_description = "Withdrawal the same percentage of your total portfolio every year. AKA the 4% rule, although the percentage can be configured."
   attr_accessor :withdrawal_percentage
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :withdrawal_percentage, default: 0.04) # TODO: Support whole number percentages in the json file, eg 4% vs 0.04
   end
@@ -923,7 +923,7 @@ class OneOverN < YearStrategy
   @class_description = "Withdrawal 1/N of your portfolio, where N is how many years are remaining in your retirement.  For long retirements will start as a low percentage and gradually increase to a very high percentage, reaching 100% in the last year.  Intentionally will end with a $0 portfolio."
   attr_accessor :target_end_portfolio_value
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @target_end_portfolio_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :target_end_portfolio_value, default: 0)
   end
@@ -946,7 +946,7 @@ class VariablePercentageWithdrawal < YearStrategy
   @class_description = "Looks at your stocks/bonds ratio and years remaining in retirement to calculate a withdrawal percentage using the PMT formula.  Developed by the Bogleheads community."
   attr_accessor :stocks_growth_trend, :bonds_growth_trend, :future_value
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     # Some variables we may want:
     # age_at_end, 100 by default
@@ -996,7 +996,7 @@ class DynamicSafeWithdrawalRate < YearStrategy
   @class_description = "Similar to 1/N, starts with a low withdrawal percentage that gradually increases.  The percentage is not based on market conditions or portfolio size, just years remaining.  Based on the concept of writing yourself an annuity every year."
   attr_accessor :roi_assumption, :inflation_assumption
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @roi_assumption = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :roi_assumption, default: 0.06)
     @inflation_assumption = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :inflation_assumption, default: 0.02)
@@ -1019,7 +1019,7 @@ class Endowment < YearStrategy
   @class_description = "Combines previous year withdrawal with set percentage of portfolio to ensure a gradual progression.  Similar to the Constant Percentage strategy, but averaging that and the prior year.  Both the percentage of this year, and the weighting between current portfolio and the prior year's withdrawal can be configured."
   attr_accessor :withdrawal_percentage, :portfolio_value_weight, :portfolio_value_percentage, :previous_year_weight
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @portfolio_value_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :portfolio_value_percentage, default: 0.05)
     @previous_year_weight = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :previous_year_weight, default: 0.7)
@@ -1043,7 +1043,7 @@ class GuytonKlinger < YearStrategy
   @class_description = "Uses three decision rules every year, not implemented yet."
   # TODO: Implement
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     raise "GuytonKlinger is not implemented"
   end
@@ -1058,7 +1058,7 @@ class NinityFivePercentRule < YearStrategy
   @class_description = "Takes the greater of a Constant Percentage of the current portfolio or a set percentage of last year's withdrawal.  Similar to the Constant Percentage strategy, but the year to year withdrawal amount will never drop too much, at the trade off of being slower to respond to market conditions."
   attr_accessor :withdrawal_percentage, :prior_year_min_percentage
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :withdrawal_percentage, default: 0.04)
     @prior_year_min_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :prior_year_min_percentage, default: 0.95)
@@ -1081,7 +1081,7 @@ class CapeBased < YearStrategy
   @class_description = "Uses the CAPE (AKA Shiller P/E), which is essentially a 10 year average of how the stock market is doing, to determine the withdrawal percentage."
   attr_accessor :base_withdrawal_percentage, :cape_multiplier
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :base_withdrawal_percentage, default: 0.04)
     @cape_multiplier = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :cape_multiplier, default: 0.04)
@@ -1109,7 +1109,7 @@ class SensibleWithdrawals < YearStrategy
   @class_description = "Start with a low base withdrawal percentage and in any year in which your portfolio increases in value (after your withdrawals and adjusting for inflation) you take some percentage of the increase.  This means that in 'good' years your potentially will withdrawal a lot more, but in 'bad' years you'll be limited to your base withdrawal rate."
   attr_accessor :withdrawal_percentage, :extra_withdrawal_rate, :base_withdrawal_amount
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     # TODO: Confirm that the base withdrawal is a fixed dollar amount and not a percentage of current portfolio
     # TODO: Should we do base_withdrawal_rate, or base_withdrawal_amount, or both?
@@ -1146,7 +1146,7 @@ class HebelerAutopilot1 < YearStrategy
   @class_description = "Uses IRS life expectancy tables (usually used for RMD determinations) combined with last year's withdrawal.  The base formula is: 0.5 x (Last year's withdrawal amount x (1 + Inflation %) + Last year's ending balance / RMD)"
   attr_accessor :base_withdrawal_percentage, :prior_year_percent, :life_expectancy_source, :age_adder, :life_expectancy_adder
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     # TODO: Allow using RMD or years_remaining
     @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :base_withdrawal_percentage, default: 0.04)
@@ -1174,7 +1174,7 @@ class HebelerAutopilot2 < YearStrategy
   @class_description = "Similar to Hebeler Autopilot 1, except instead of just taking portfolio / RMD, the RMD (ie, life expectancy) is used in the PMT formula.  The result is combined with the previous year as in HA 1."
   attr_accessor :base_withdrawal_percentage, :prior_year_percent, :assumed_annual_rate, :life_expectancy_source, :age_adder, :life_expectancy_adder
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     # TODO: Allow using RMD or years_remaining
     @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :base_withdrawal_percentage, default: 0.04)
@@ -1208,7 +1208,7 @@ class VanguardDynamicSpending < YearStrategy
   @class_description = "Developed by Vanguard, this is essentially the Constant Percentage strategy with guardrails to ensure the year to year withdrawal never changes by too much.  Similar to the 95% rule."
   attr_accessor :base_withdrawal_percentage, :max_withdrawal_decrease_percentage, :max_withdrawal_increase_percentage
 
-  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values:, gradient_for_year:, prior_year: nil)
+  def initialize(year_hash:, year_num:, age:, years_remaining:, life_expectancy:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
     @base_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :base_withdrawal_percentage, default: 0.04)
     @max_withdrawal_decrease_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :max_withdrawal_decrease_percentage, default: 0.025)
