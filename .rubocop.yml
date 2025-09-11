@@ -36,6 +36,8 @@ Metrics/AbcSize:
   Enabled: false
 Metrics/BlockLength:
   Enabled: false
+Metrics/ParameterLists:
+  Enabled: false
 
 # I think these are more readable
 Naming/VariableNumber:
