@@ -223,6 +223,14 @@ class Wealth
   end
 
   def rebalance(allocation)
+    if (100 - allocation.sum).abs > 0.01
+      raise "Allocation must add up to 100%"
+    elsif allocation.sum != 100
+      # Handle floating point rounding issues
+      # print "Warning, adjusting allocation from #{allocation} to "
+      allocation[2] = (100 - allocation[0] - allocation[1]).round(4)
+      # puts allocation.to_s
+    end
     starting_total_wealth_cents = total.cents
     stocks.cents = starting_total_wealth_cents * allocation[0] / 100.0
     bonds.cents  = starting_total_wealth_cents * allocation[1] / 100.0
@@ -298,6 +306,7 @@ class Results
   end
 
   def add_result(strategy, results_for_this_strategy)
+    # TODO: If multiple strategies have the same hash this will replace them, and then the displaying of results will be messed up
     result_hashes[strategy.strategy_hash] = results_for_this_strategy
   end
 
@@ -633,6 +642,7 @@ class Strategy
     @description = strategy_json[:description]
     @short_name = strategy_json[:short_name]
     @strategy_num = strategy_num
+
     strategy_hash
   end
 
@@ -698,9 +708,10 @@ class Strategy
       retirement_run.each_with_index do |simulation_year, sim_year_index|
         # A single year in this retirement run
         # TODO: Is this 0 indexed?
+        strategy_year = get_year(sim_year_index + 1)
         result.years[sim_year_index] = {
           year: simulation_year[:year],
-          age: get_year(sim_year_index + 1).age,
+          age: strategy_year.age,
           year_num: sim_year_index,
           starting_wealth: Money.new(wealth.total.dollars),
           stock_real_return: simulation_year[:stock_real_return],
@@ -710,9 +721,9 @@ class Strategy
         # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
         # TODO: What does get_year return for year 0? it should probably be nil
         # TODO: Should simulation_year be a part of the strategy year object?
-        withdrawal_amount = get_year(sim_year_index + 1).withdrawal(wealth, get_year(sim_year_index), result.years[sim_year_index - 1], simulation_year)
+        withdrawal_amount = strategy_year.withdrawal(wealth, get_year(sim_year_index), result.years[sim_year_index - 1], simulation_year)
         wealth.simulate_returns(simulation_year, options[:cash_interest_percentage])
-        wealth.rebalance(options[:allocation])
+        wealth.rebalance(strategy_year.allocation || options[:allocation])
         result.years[sim_year_index][:withdrawal] = Money.new(withdrawal_amount)
         result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars)
       end
@@ -726,19 +737,20 @@ class Strategy
 
   def significant_properties
     # Strip out all comments and descriptions, return a concatenated string of all the significant properties of this object
+    # TODO: Remove nils? 0s?
     properties = {}
-    properties.merge!(
-      {
-        years:
-          years.map do |year|
-            year.instance_variables.map do |variable|
-              # Do these need to be sorted?
-              next if %i[@life_expectancy @withdrawn_amount].include? variable
-              year.instance_variable_get(variable)
-            end
-          end
-      }
-    )
+    years_filtered = []
+    years.each do |year|
+      years_filtered.append(
+        year.instance_variables.map do |variable|
+          # Do these need to be sorted?
+          next if %i[@life_expectancy @withdrawn_amount].include? variable
+          # { variable => year.instance_variable_get(variable) } # This version is useful for debugging
+          year.instance_variable_get(variable)
+        end
+      )
+    end
+    properties.merge!({ years: years_filtered })
     return properties
   end
 
@@ -774,10 +786,23 @@ class Strategy
       # TODO: Test to make sure we are starting on the first simulation year
       ending_year = starting_year + num_years
       # TODO: Support arrays for allocation
-      delta_per_year = (gradient[:end] - gradient[:start]) / num_years
-      (starting_year..ending_year).each_with_index do |year_num, idx|
-        value = (gradient[:start] + (idx * delta_per_year)).round(4)
-        gradient_years[year_num] = { key => value }
+      if gradient[:start].is_a? Array
+        delta_per_year = []
+        gradient[:start].each_with_index do |_value, gradient_idx|
+          delta_per_year[gradient_idx] = (gradient[:end][gradient_idx].to_f - gradient[:start][gradient_idx]) / num_years
+        end
+        (starting_year..ending_year).each_with_index do |year_num, year_idx|
+          value_array = delta_per_year.map.with_index { |delta, delta_idx| (gradient[:start][delta_idx] + (year_idx * delta)).round(4) }
+          gradient_years[year_num] = { key => value_array }
+        end
+      elsif gradient[:start].is_a? Numeric
+        delta_per_year = (gradient[:end].to_f - gradient[:start]) / num_years
+        (starting_year..ending_year).each_with_index do |year_num, year_idx|
+          value = (gradient[:start] + (year_idx * delta_per_year)).round(4)
+          gradient_years[year_num] = { key => value }
+        end
+      else
+        raise "Invalid type #{gradient[:start].class} for gradient #{gradient[:start]}"
       end
     end
     return gradient_years
@@ -809,11 +834,12 @@ class Strategy
 end
 
 class YearStrategy
-  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :life_expectancy, :global_min_withdrawal, :global_max_withdrawal
+  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :life_expectancy, :global_min_withdrawal, :global_max_withdrawal, :allocation
   # TODO: In each subclass document all parameters and give a way to display them in UI, loop over strategy_class_mapping
 
   def self.get_arg_value(year_hash:, prior_year:, default_values: {}, gradient_for_year: {}, arg_name:, required: true, default: nil)
     # TODO: Is prior_year a hash or an object?
+    # TODO: Prefer strat default values over previous year fallback?
 
     return prior_year.send(arg_name) if year_hash&.[](arg_name) == 'same' && !prior_year.nil?
     return year_hash&.[](arg_name) unless year_hash&.[](arg_name).nil?
@@ -838,6 +864,7 @@ class YearStrategy
     @additional_spend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :additional_spend, required: false)
     @min_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :min_withdrawal, required: false)
     @max_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :max_withdrawal, required: false)
+    @allocation = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :allocation, required: false)
   end
 
   def check_withdrawal_request(wealth, withdrawal_request)

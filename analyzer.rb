@@ -7,7 +7,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250910)'
+VERSION = '0.1 (20250911)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -68,8 +68,8 @@ def load_strategies(options)
     load_pattern = File.join(load_path, '*.json')
     files_to_load = Dir[load_pattern]
   end
-  files_to_load.each do |file_to_load|
-    strategies.append(load_strategy(file_to_load, options, life_expectancy, strategies.count))
+  files_to_load.each_with_index do |file_to_load, file_idx|
+    strategies.append(load_strategy(file_to_load, options, life_expectancy, file_idx))
   end
   puts "Loaded #{strategies.count} strategies" unless options[:quiet]
   return strategies
@@ -84,7 +84,7 @@ def simulate(options)
   # Loop over years
   results = Results.new(options)
   strategies = load_strategies(options)
-  puts "Simulating..." unless options[:quiet]
+  puts "\nSimulating..." unless options[:quiet]
   strategies.each do |strategy|
     # TODO: allow min/max year used, blocklist of ignored years
     results_for_this_strategy = strategy.simulate_years(options)
