@@ -7,7 +7,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250911)'
+VERSION = '0.1 (20250914)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -76,7 +76,7 @@ def load_strategies(options)
 end
 
 def load_strategy(file_to_load, options, life_expectancy, strategy_num)
-  strat = Strategy.new(File.read(file_to_load), options, life_expectancy, strategy_num)
+  strat = Strategy.new(file_to_load:, options:, life_expectancy:, strategy_num:)
   return strat
 end
 

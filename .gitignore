@@ -19,3 +19,7 @@
 .env
 
 /my_strategies/
+
+# Profiler files
+*.gz
+*.dump

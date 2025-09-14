@@ -224,7 +224,7 @@ class Wealth
 
   def rebalance(allocation)
     if (100 - allocation.sum).abs > 0.01
-      raise "Allocation must add up to 100%"
+      raise "Allocation #{allocation} does not add up to 100% (#{allocation.sum}%)"
     elsif allocation.sum != 100
       # Handle floating point rounding issues
       # print "Warning, adjusting allocation from #{allocation} to "
@@ -357,6 +357,7 @@ class Results
       result_string += ", Min Final: #{format(wealth_format, min_final_wealth)}, Median Final: #{format(wealth_format, median_final_wealth)}, Max Final: #{format(wealth_format, max_final_wealth)}"
       result_string += ", Withdrawals - Min: #{format(withdrawal_format, min_withdrawal)}, Max: #{format(withdrawal_format, max_withdrawal)}, Median: #{format(withdrawal_format, median_withdrawal)}"
       # TODO: Handle setting colors inside these lines without resetting the bg color
+      # TODO: Color best value for each stat, like highest median withdrawal green, highest median final
       result_string = strategy.strategy_num % 2 == 0 ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
 
       puts result_string
@@ -478,10 +479,21 @@ class HistoricalReturns < DataLoader
 end
 
 class LifeExpectancy < DataLoader
+  def life_expectancy_data
+    @life_expectancy_data ||= begin
+      temp_array = []
+      data.each do |data_row|
+        temp_array[data_row[:age]] = data_row
+      end
+      temp_array
+    end
+    # TODO: Remove data after we don't need it anymore?
+  end
+
   def for_age(age, source = 'irs_590_2024')
     source = source.to_sym
     # <CSV::Row age:0 irs_590_2013:82.4 ha2_spreadsheet:92.4 irs_590_2024:84.6>
-    life_expectancy_row = data.filter { |row| row[:age] == age }.first
+    life_expectancy_row = life_expectancy_data[age]
     # TODO: age not found, source not found?
     if life_expectancy_row.nil?
       raise "No life expectancy data found for age #{age}"
@@ -609,7 +621,7 @@ end
 
 # Strategies, create child classes for specific strategies
 class Strategy
-  attr_accessor :years, :description, :short_name, :strategy_num
+  attr_accessor :years, :description, :short_name, :strategy_num, :file_to_load
 
   def self.show_class_descriptions
     strategy_class_mapping.each_value do |strategy_class|
@@ -636,12 +648,16 @@ class Strategy
     }
   end
 
-  def initialize(json, options, life_expectancy, strategy_num)
+  def initialize(options:, life_expectancy:, strategy_num:, file_to_load: nil, json: nil)
+    raise "Strategy must have either file_to_load or json" if file_to_load.nil? && json.nil?
+    json = File.read(file_to_load) unless file_to_load.nil?
     strategy_json = JSON.parse(json, symbolize_names: true)
+    # TODO: Move life_expectancy up to this object, don't need to attach it to each year class
     @years = self.class.convert_years(strategy_json, options, life_expectancy)
     @description = strategy_json[:description]
     @short_name = strategy_json[:short_name]
     @strategy_num = strategy_num
+    @file_to_load = file_to_load
 
     strategy_hash
   end
@@ -697,7 +713,7 @@ class Strategy
 
   def simulate_years(options)
     start_dt = Time.now
-    print "#{format('%2d', strategy_num)} #{strategy_hash} #{short_name} - #{display_strategy_names}" unless options[:quiet]
+    print "#{format('%2d', strategy_num)} #{strategy_hash} #{short_name} - #{display_strategy_names} - #{file_to_load}" unless options[:quiet]
     simulation_number = 0
     results_for_this_strategy = []
     historical_years = ReturnsData.new(options)
@@ -725,7 +741,7 @@ class Strategy
         wealth.simulate_returns(simulation_year, options[:cash_interest_percentage])
         wealth.rebalance(strategy_year.allocation || options[:allocation])
         result.years[sim_year_index][:withdrawal] = Money.new(withdrawal_amount)
-        result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars)
+        result.years[sim_year_index][:ending_wealth] = Money.new(wealth.total.dollars) # TODO: Slow line, do we need to create these Money objects?
       end
       results_for_this_strategy.append(result)
     end
@@ -817,6 +833,7 @@ class Strategy
     default_values = strategy[:default_values]
     gradient_years = convert_gradient_to_years(strategy[:gradient_values], options[:years_to_simulate]) unless strategy[:gradient_values].nil?
     # TODO: What if there is both a global and years for same keys?
+    # TODO: Allow for repeat on years
     (1..options[:years_to_simulate]).each do |year_num|
       idx = year_num - 1
       age = options[:age_at_start] + idx
