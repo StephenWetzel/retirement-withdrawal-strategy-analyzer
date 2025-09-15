@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# require 'date'
 require 'json'
 require 'optparse'
 require 'csv'
@@ -35,6 +34,7 @@ OptionParser.new do |opts|
   opts.on('--seed SEED', Integer, 'The seed used by the random number generator.  Using the same seed will produce the same results.')
   opts.on('--global_min_withdrawal AMOUNT', Integer, 'Minimum withdrawal limit to be used for all strategies, in addition to any withdrawal limit specified in the strategy.')
   opts.on('--global_max_withdrawal AMOUNT', Integer, 'Maximum withdrawal limit to be used for all strategies, in addition to any withdrawal limit specified in the strategy.')
+  opts.on('-i', '--interactive', TrueClass, 'Interactive mode allows you to examine results after simulation ends')
 
 end.parse!(into: options)
 # TODO: Aliases for some common variations of these?
@@ -91,18 +91,24 @@ def simulate(options)
     results.add_result(strategy, results_for_this_strategy)
   end
   results.display_full_year_details if options[:results_detail_level] >= 3 # details of every simulation year
-  results.display_runs if options[:results_detail_level] >= 2
+  results.display_runs_for_all_strategies if options[:results_detail_level] >= 2
   results.display_strategy_summary if options[:results_detail_level] >= 1 # summary of strategies
+  return results
 end
 
 if options[:descriptions]
   Strategy.show_class_descriptions
 else
-  simulate(options)
+  results = simulate(options)
 end
 
 # TODO: Hold at end and ask user if they want to do anything else
 # Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
 # Show details stats for 1 strat, 1%/10% percentile (top and bottom) withdrawal, wealth
-puts "\n\nDone\n" unless options[:quiet]
 
+if options[:interactive]
+  menu = Menu.new(results)
+  menu.main_menu
+end
+
+puts "\n\nDone\n" unless options[:quiet]

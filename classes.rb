@@ -364,18 +364,29 @@ class Results
     end
   end
 
-  def display_runs
+  def display_runs_for_all_strategies
     # Results of every run (starting year)
     wealth_format = find_format_string_for_dollars(overall_superlatives[:overall_max_wealth])
     withdrawal_format = find_format_string_for_dollars(overall_superlatives[:overall_max_withdrawal])
-    strategy_results.each do |strategy_hash, strategy_result|
-      puts "\nResults for every run in strategy: #{strategy_result[:strategy].display_strategy_names} (#{strategy_hash})"
-      strategy_result[:run_results].each do |result|
-        output = result.years.first[:year].to_s
-        output += " Wealth - Min: #{format(wealth_format, result.stats[:min_wealth])}, Max: #{format(wealth_format, result.stats[:max_wealth])}, Mean: #{format(wealth_format, result.stats[:mean_wealth])}, Median: #{format(wealth_format, result.stats[:median_wealth])}"
-        output += ", Withdrawals - Min: #{format(withdrawal_format, result.stats[:min_withdrawal])}, Max: #{format(withdrawal_format, result.stats[:max_withdrawal])}, Mean: #{format(withdrawal_format, result.stats[:mean_withdrawal])}, Median: #{format(withdrawal_format, result.stats[:median_withdrawal])}"
-        puts output
-      end
+    # require 'pry'; binding.pry
+    strategy_results.each do |strategy_hash, _strategy_result|
+      display_runs(strategy_hash:, wealth_format:, withdrawal_format:)
+    end
+  end
+
+  def display_runs(strategy_hash:, wealth_format: nil, withdrawal_format: nil, show_index: false)
+    strategy_result = strategy_results[strategy_hash]
+    # TODO: Get actual values for these
+    wealth_format ||= '%10s'
+    withdrawal_format ||= '%8s'
+    index_format = find_format_string(strategy_result[:run_results].count)
+    puts "\nResults for every run in strategy: #{strategy_result[:strategy].display_strategy_names} (#{strategy_hash})"
+    strategy_result[:run_results].each_with_index do |result, ii|
+      output = show_index ? "#{format(index_format, ii)} " : ''
+      output += "Run #{result.years.first[:year]}"
+      output += " Wealth - Min: #{format(wealth_format, result.stats[:min_wealth])}, Max: #{format(wealth_format, result.stats[:max_wealth])}, Mean: #{format(wealth_format, result.stats[:mean_wealth])}, Median: #{format(wealth_format, result.stats[:median_wealth])}"
+      output += ", Withdrawals - Min: #{format(withdrawal_format, result.stats[:min_withdrawal])}, Max: #{format(withdrawal_format, result.stats[:max_withdrawal])}, Mean: #{format(withdrawal_format, result.stats[:mean_withdrawal])}, Median: #{format(withdrawal_format, result.stats[:median_withdrawal])}"
+      puts output
     end
   end
 
@@ -427,8 +438,8 @@ class Result
     rates.append({ year_num: year_num, year: row[:year], stock_real_return: row[:stock_real_return], bonds_real_return: row[:bonds_real_return], inflation_rate: row[:inflation_rate] })
   end
 
-  def display_all_years
-    puts "\nRun starting at #{years.first[:year]}"
+  def display_all_years(message = nil)
+    puts "\nRun starting at #{years.first[:year]}#{message}"
     # TODO: Same spacing for all runs? Can use overall_superlatives on results, have to pass in
     wealth_format = find_format_string_for_dollars(stats[:max_wealth])
     withdrawal_format = find_format_string_for_dollars(stats[:max_withdrawal])
@@ -1272,5 +1283,136 @@ class VanguardDynamicSpending < YearStrategy
     end
 
     return make_withdrawal(withdrawal_request, wealth)
+  end
+end
+
+class Menu
+  attr_accessor :current_menu, :results, :current_strategy_hash, :current_run_number
+
+  def initialize(results)
+    require 'io/console'
+    @results = results
+  end
+
+  def current_strategy_results
+    return nil if current_strategy_hash.nil?
+    return results.strategy_results[current_strategy_hash]
+  end
+
+  def display_menu(menu_options)
+    message = ''
+    menu_options.each do |char, option|
+      # TODO: Don't display comma on last option
+      message += "#{char} - #{option[:message]}, "
+    end
+    puts message
+  end
+
+  def generic_menu(menu_options)
+    char = nil
+    loop do
+      display_menu(menu_options)
+      char = $stdin.getch
+      exit if char == "\u0003"
+      return if char == 'x'
+      return menu_options[char.to_sym][:method] unless menu_options[char.to_sym].nil?
+    end
+  end
+
+  def main_menu
+    # Intercept ctrl chars and echo them back to the system?
+    puts "\nResults Viewer - Main Menu\n"
+
+    this_menu = { s: { message: 'Strategy details', method: 'strategy_details' } }
+    next_menu = generic_menu(this_menu)
+    return if next_menu.nil?
+    public_send(next_menu)
+  end
+
+  def strategy_details
+    this_menu = { d: { message: 'Details for one strategy', method: 'details_for_one_strategy' }, r: { message: 'Results for one strategy', method: 'results_for_one_strategy' } }
+    next_menu = generic_menu(this_menu)
+    return if next_menu.nil?
+    public_send(next_menu)
+  end
+
+  def choose_strategy
+    results.strategy_results.each do |strategy_hash, strategy_result|
+      strategy = strategy_result[:strategy]
+      puts "#{format('%2d', strategy.strategy_num)} #{strategy_hash} #{strategy.short_name}"
+    end
+
+    loop do
+      puts "Enter strategy num or hash"
+      strategy_choice = gets.chomp
+      if strategy_choice.length == 10
+        @current_strategy_hash = strategy_choice
+        return current_strategy_results
+        # TODO: Are we showing 0 indexed arrays to user?
+      elsif strategy_choice.to_i > 0
+        @current_strategy_hash = results.strategy_results.to_a[strategy_choice.to_i][0]
+        return current_strategy_results
+      else
+        puts "Invalid strategy"
+      end
+    end
+  end
+
+  def choose_run
+    loop do
+      puts "Enter run number"
+      run_choice = gets.chomp
+      if run_choice.to_i > 0
+        @current_run_number = run_choice.to_i
+        return
+      else
+        puts "Invalid strategy"
+      end
+    end
+  end
+
+  def details_for_one_strategy
+    result = choose_strategy
+    puts "\n"
+    puts "Strategy Short Name: #{result[:strategy].short_name}"
+    puts "Strategy Description: #{result[:strategy].description}"
+    puts "Strategy Hash: #{result[:strategy].strategy_hash}"
+    puts "Strategy File: #{result[:strategy].file_to_load}"
+    puts "Strategy Composition: #{result[:strategy].display_strategy_names}"
+    puts "Strategy Number: #{result[:strategy].strategy_num}"
+    # TODO: Options
+    strategy_details
+  end
+
+  def results_for_one_strategy
+    result = choose_strategy
+    puts "Strategy Short Name: #{result[:strategy].short_name}"
+    results.display_runs(strategy_hash: result[:strategy].strategy_hash, show_index: true)
+
+    this_menu = { a: { message: 'See details for another strategy', method: 'strategy_details' }, r: { message: 'Results for one run in this strategy', method: 'results_for_one_run' } }
+    next_menu = generic_menu(this_menu)
+    return if next_menu.nil?
+    public_send(next_menu)
+  end
+
+  def results_for_one_run
+    choose_run
+    puts "Showing details of run ##{current_run_number}"
+    current_strategy_results[:run_results][current_run_number].display_all_years(" - Strategy #{current_strategy_results[:strategy].strategy_num} #{current_strategy_hash} #{current_strategy_results[:strategy].short_name}")
+
+    this_menu = { a: { message: 'See details for another strategy', method: 'strategy_details' }, r: { message: 'Results for a different run in this strategy', method: 'results_for_one_run' }, s: { message: 'Results for this same run in a different strategy', method: 'change_strategy_show_run' } }
+    next_menu = generic_menu(this_menu)
+    return if next_menu.nil?
+    public_send(next_menu)
+  end
+
+  def change_strategy_show_run
+    choose_strategy
+    current_strategy_results[:run_results][current_run_number].display_all_years(" - Strategy #{current_strategy_results[:strategy].strategy_num} #{current_strategy_hash} #{current_strategy_results[:strategy].short_name}")
+
+    this_menu = { a: { message: 'See details for another strategy', method: 'strategy_details' }, r: { message: 'Results for a different run in this strategy', method: 'results_for_one_run' }, s: { message: 'Results for this same run in a different strategy', method: 'change_strategy_show_run' } }
+    next_menu = generic_menu(this_menu)
+    return if next_menu.nil?
+    public_send(next_menu)
   end
 end
