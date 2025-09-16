@@ -298,7 +298,7 @@ class Results
   using ArrayStats
   using StringColors
   include TextHelper
-  attr_accessor :strategy_results, :options
+  attr_accessor :strategy_results, :options, :wealth_format, :withdrawal_format, :name_format
 
   def initialize(options)
     @options = options
@@ -322,6 +322,9 @@ class Results
           superlatives[:overall_longest_strat_short_name] = strategy_result[:strategy].short_name.to_s if strategy_result[:strategy].short_name.to_s.length > superlatives[:overall_longest_strat_short_name].to_s.length
         end
       end
+      @wealth_format = find_format_string_for_dollars(superlatives[:overall_max_wealth])
+      @withdrawal_format = find_format_string_for_dollars(superlatives[:overall_max_withdrawal])
+      @name_format = find_format_string(superlatives[:overall_longest_strat_short_name])
       superlatives
     end
   end
@@ -333,9 +336,7 @@ class Results
     puts "\nSummary results for strategies:"
     strategy_results.each do |strategy_hash, strategy_result|
       strategy = strategy_result[:strategy]
-      wealth_format = find_format_string_for_dollars(overall_superlatives[:overall_max_wealth])
-      withdrawal_format = find_format_string_for_dollars(overall_superlatives[:overall_max_withdrawal])
-      name_format = find_format_string(overall_superlatives[:overall_longest_strat_short_name])
+      overall_superlatives
       result_string = "#{format('%2d', strategy.strategy_num)} #{strategy_hash} #{format(name_format, strategy.short_name)} - "
       # {min_wealth: 1239936.5, max_wealth: 1861830.28, mean_wealth: 1627397.49, median_wealth: 1690969.33, min_withdrawal: 60000.0, max_withdrawal: 89726.66, mean_withdrawal: 75951.22, median_withdrawal: 80007.39}
       # TODO: Combine all these maps/selects into one loop
@@ -366,19 +367,14 @@ class Results
 
   def display_runs_for_all_strategies
     # Results of every run (starting year)
-    wealth_format = find_format_string_for_dollars(overall_superlatives[:overall_max_wealth])
-    withdrawal_format = find_format_string_for_dollars(overall_superlatives[:overall_max_withdrawal])
-    # require 'pry'; binding.pry
+    overall_superlatives
     strategy_results.each do |strategy_hash, _strategy_result|
-      display_runs(strategy_hash:, wealth_format:, withdrawal_format:)
+      display_runs(strategy_hash:)
     end
   end
 
-  def display_runs(strategy_hash:, wealth_format: nil, withdrawal_format: nil, show_index: false)
+  def display_runs(strategy_hash:, show_index: false)
     strategy_result = strategy_results[strategy_hash]
-    # TODO: Get actual values for these
-    wealth_format ||= '%10s'
-    withdrawal_format ||= '%8s'
     index_format = find_format_string(strategy_result[:run_results].count)
     puts "\nResults for every run in strategy: #{strategy_result[:strategy].display_strategy_names} (#{strategy_hash})"
     strategy_result[:run_results].each_with_index do |result, ii|
@@ -438,7 +434,11 @@ class Result
     rates.append({ year_num: year_num, year: row[:year], stock_real_return: row[:stock_real_return], bonds_real_return: row[:bonds_real_return], inflation_rate: row[:inflation_rate] })
   end
 
-  def display_all_years(message = nil)
+  def format_pct(pct)
+    return format('%6.2f%%', (100.0 * pct).round(2))
+  end
+
+  def display_all_years(message: nil, show_returns: false)
     puts "\nRun starting at #{years.first[:year]}#{message}"
     # TODO: Same spacing for all runs? Can use overall_superlatives on results, have to pass in
     wealth_format = find_format_string_for_dollars(stats[:max_wealth])
@@ -446,6 +446,7 @@ class Result
     years.each_with_index do |year, ii|
       # TODO: Show stock/bond/inflation rates?
       result_string = "Year #{year[:year]} - Age #{format('%3s', year[:age])} - Starting Wealth: #{format(wealth_format, year[:starting_wealth])}, Withdrawal: #{format(withdrawal_format, year[:withdrawal])}, Ending Wealth: #{format(wealth_format, year[:ending_wealth])}"
+      result_string += ", Stock Returns: #{format_pct(year[:stock_real_return])}, Bond Returns: #{format_pct(year[:bonds_real_return])}, Inflation Rate: #{format_pct(year[:inflation_rate])}" if show_returns
       result_string = ii % 2 == 0 ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
       puts result_string
     end
@@ -1324,16 +1325,16 @@ class Menu
     puts "\nResults Viewer - Main Menu\n"
 
     this_menu = { s: { message: 'Strategy details', method: 'strategy_details' } }
-    next_menu = generic_menu(this_menu)
-    return if next_menu.nil?
-    public_send(next_menu)
+    @current_menu = generic_menu(this_menu)
+    return if current_menu.nil?
+    public_send(current_menu)
   end
 
   def strategy_details
     this_menu = { d: { message: 'Details for one strategy', method: 'details_for_one_strategy' }, r: { message: 'Results for one strategy', method: 'results_for_one_strategy' } }
-    next_menu = generic_menu(this_menu)
-    return if next_menu.nil?
-    public_send(next_menu)
+    @current_menu = generic_menu(this_menu)
+    return if current_menu.nil?
+    public_send(current_menu)
   end
 
   def choose_strategy
@@ -1390,29 +1391,29 @@ class Menu
     results.display_runs(strategy_hash: result[:strategy].strategy_hash, show_index: true)
 
     this_menu = { a: { message: 'See details for another strategy', method: 'strategy_details' }, r: { message: 'Results for one run in this strategy', method: 'results_for_one_run' } }
-    next_menu = generic_menu(this_menu)
-    return if next_menu.nil?
-    public_send(next_menu)
+    @current_menu = generic_menu(this_menu)
+    return if current_menu.nil?
+    public_send(current_menu)
   end
 
   def results_for_one_run
     choose_run
     puts "Showing details of run ##{current_run_number}"
-    current_strategy_results[:run_results][current_run_number].display_all_years(" - Strategy #{current_strategy_results[:strategy].strategy_num} #{current_strategy_hash} #{current_strategy_results[:strategy].short_name}")
+    current_strategy_results[:run_results][current_run_number].display_all_years(message: " - Strategy #{current_strategy_results[:strategy].strategy_num} #{current_strategy_hash} #{current_strategy_results[:strategy].short_name}", show_returns: true)
 
     this_menu = { a: { message: 'See details for another strategy', method: 'strategy_details' }, r: { message: 'Results for a different run in this strategy', method: 'results_for_one_run' }, s: { message: 'Results for this same run in a different strategy', method: 'change_strategy_show_run' } }
-    next_menu = generic_menu(this_menu)
-    return if next_menu.nil?
-    public_send(next_menu)
+    @current_menu = generic_menu(this_menu)
+    return if current_menu.nil?
+    public_send(current_menu)
   end
 
   def change_strategy_show_run
     choose_strategy
-    current_strategy_results[:run_results][current_run_number].display_all_years(" - Strategy #{current_strategy_results[:strategy].strategy_num} #{current_strategy_hash} #{current_strategy_results[:strategy].short_name}")
+    current_strategy_results[:run_results][current_run_number].display_all_years(message: " - Strategy #{current_strategy_results[:strategy].strategy_num} #{current_strategy_hash} #{current_strategy_results[:strategy].short_name}", show_returns: true)
 
     this_menu = { a: { message: 'See details for another strategy', method: 'strategy_details' }, r: { message: 'Results for a different run in this strategy', method: 'results_for_one_run' }, s: { message: 'Results for this same run in a different strategy', method: 'change_strategy_show_run' } }
-    next_menu = generic_menu(this_menu)
-    return if next_menu.nil?
-    public_send(next_menu)
+    @current_menu = generic_menu(this_menu)
+    return if current_menu.nil?
+    public_send(current_menu)
   end
 end
