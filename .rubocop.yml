@@ -38,6 +38,9 @@ Metrics/BlockLength:
   Enabled: false
 Metrics/ParameterLists:
   Enabled: false
+Metrics/ClassLength:
+  Enabled: false
+  
 
 # I think these are more readable
 Naming/VariableNumber:

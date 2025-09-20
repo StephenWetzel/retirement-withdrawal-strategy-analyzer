@@ -164,24 +164,24 @@ class TestVariablePercentageWithdrawal < Minitest::Test
       { r: 0.0345, n: 10, pmt: 0.11593865 }
     ]
     test_variables.each do |test_variable|
-      assert_equal test_variable[:pmt], VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 30, options: {}).pmt(test_variable[:r], test_variable[:n]).round(8)
+      assert_equal test_variable[:pmt], VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 30, options: {}).send(:pmt, test_variable[:r], test_variable[:n]).round(8)
     end
   end
 
   def test_find_rate
-    assert_equal 0.0345, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 30, options: {}).find_rate(wealth_stocks_bonds_50_50)
+    assert_equal 0.0345, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 30, options: {}).send(:find_rate, wealth_stocks_bonds_50_50)
   end
 
   # TODO: remaining_years
   # TODO: Tests with some cash
 
   def test_find_withdrawal_percentage
-    assert_equal 0.04545909, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 39, options: {}).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
-    assert_equal 0.04799125, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 5, age: 60, years_remaining: 35, options: {}).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
-    assert_equal 0.07610550, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 23, age: 60, years_remaining: 17, options: {}).find_withdrawal_percentage(wealth_stocks_bonds_50_50).round(8)
-    assert_equal 0.04864973, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 79, options: {}).find_withdrawal_percentage(wealth_stocks_bonds_100_0).round(8)
-    assert_equal 0.14735411, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 72, age: 60, years_remaining: 8, options: {}).find_withdrawal_percentage(wealth_stocks_bonds_100_0).round(8)
-    assert_equal 0.03353769, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 31, age: 60, years_remaining: 49, options: {}).find_withdrawal_percentage(wealth_messy_distrubution).round(8)
+    assert_equal 0.04545909, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 39, options: {}).send(:find_withdrawal_percentage, wealth_stocks_bonds_50_50).round(8)
+    assert_equal 0.04799125, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 5, age: 60, years_remaining: 35, options: {}).send(:find_withdrawal_percentage, wealth_stocks_bonds_50_50).round(8)
+    assert_equal 0.07610550, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 23, age: 60, years_remaining: 17, options: {}).send(:find_withdrawal_percentage, wealth_stocks_bonds_50_50).round(8)
+    assert_equal 0.04864973, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 1, age: 60, years_remaining: 79, options: {}).send(:find_withdrawal_percentage, wealth_stocks_bonds_100_0).round(8)
+    assert_equal 0.14735411, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 72, age: 60, years_remaining: 8, options: {}).send(:find_withdrawal_percentage, wealth_stocks_bonds_100_0).round(8)
+    assert_equal 0.03353769, VariablePercentageWithdrawal.new(year_hash: { strategy_name: 'variable_percentage_withdrawal' }, year_num: 31, age: 60, years_remaining: 49, options: {}).send(:find_withdrawal_percentage, wealth_messy_distrubution).round(8)
   end
 
   def test_withdrawal

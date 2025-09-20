@@ -102,28 +102,28 @@ class TestWealth < Minitest::Test
   def test_that_recalc_total_works
     assert_equal 1369.24, wealth_with_each.total.dollars
     wealth_with_each.stocks.dollars = 123.44
-    wealth_with_each.recalc_total
+    wealth_with_each.send(:recalc_total)
     assert_equal 1369.23, wealth_with_each.total.dollars
     wealth_with_each.stocks.dollars = 956.78
-    wealth_with_each.recalc_total
+    wealth_with_each.send(:recalc_total)
     assert_equal 2202.57, wealth_with_each.total.dollars
   end
 
   def test_that_remainder_to_cash_works
     assert_equal 1369.24, wealth_with_each.total.dollars
     wealth_with_each.stocks.dollars = 123.44
-    wealth_with_each.remainder_to_cash(1369.24 * 100)
+    wealth_with_each.send(:remainder_to_cash, 1369.24 * 100)
     assert_equal 1369.24, wealth_with_each.total.dollars
     assert_equal 123.44, wealth_with_each.stocks.dollars
     assert_equal 789.02, wealth_with_each.cash.dollars
   end
 
   def test_to_s_handles_large_numbers
-    assert_equal 'stocks: $123,456,789.10, bonds: $987,654,321.99, cash: $8,651.59, total: $1,111,119,762.68', wealth_large.to_s
+    assert_equal 'stocks: $123,456,789.10, bonds: $987,654,321.99, cash: $8,651.59, total: $1,111,119,762.68', wealth_large.send(:to_s)
   end
 
   def test_to_s_handles_negative_numbers
-    assert_equal 'stocks: $123,456,789.10, bonds: $-987,654,321.99, cash: $8,651.59, total: $-864,188,881.30', wealth_large_negatitve.to_s
+    assert_equal 'stocks: $123,456,789.10, bonds: $-987,654,321.99, cash: $8,651.59, total: $-864,188,881.30', wealth_large_negatitve.send(:to_s)
   end
 
   def test_simulate_returns_works

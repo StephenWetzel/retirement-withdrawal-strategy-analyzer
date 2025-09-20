@@ -57,6 +57,7 @@ class TestTextHelper < Minitest::Test
     assert_equal '%10s', find_format_string('1234567890')
     assert_equal '%13s', find_format_string('$-12345.67890')
   end
+
   def test_find_format_string_for_dollars
     assert_equal '%5s', find_format_string_for_dollars(0)
     assert_equal '%7s', find_format_string_for_dollars(100)

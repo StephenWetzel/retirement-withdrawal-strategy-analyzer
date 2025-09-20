@@ -6,8 +6,8 @@ require 'optparse'
 require 'csv'
 require 'digest'
 
+# Provide basic statistics functions like median and mean
 module ArrayStats
-  # TODO: Test
   refine Array do
     def median
       return nil if empty?
@@ -22,6 +22,7 @@ module ArrayStats
   end
 end
 
+# Allow for colorized output in the console
 module StringColors
   refine String do
     # rubocop:disable Style/SingleLineMethods
@@ -123,6 +124,7 @@ module StringColors
   end
 end
 
+# Helpers for text, and using format()
 module TextHelper
   def find_format_string(input)
     "%#{input.to_s.length}s"
@@ -131,6 +133,10 @@ module TextHelper
   def find_format_string_for_dollars(input)
     return find_format_string(input.to_s) if input.instance_of? Money
     return find_format_string(Money.new(input).to_s)
+  end
+
+  def format_pct(pct)
+    return format('%6.2f%%', (100.0 * pct).round(2))
   end
 end
 
@@ -175,6 +181,7 @@ class Money
   end
 end
 
+# The user's wealth, including stocks, bonds, and cash.  Made up of 3 Money objects
 class Wealth
   attr_accessor :stocks, :bonds, :cash, :total
 
@@ -198,19 +205,6 @@ class Wealth
   end
 
   # TODO: Define clone, clone each Money object
-
-  def recalc_total
-    total.cents = stocks.cents + bonds.cents + cash.cents
-  end
-
-  def remainder_to_cash(total_cents)
-    cash.cents = total_cents - stocks.cents - bonds.cents
-  end
-
-  def to_s
-    "stocks: #{stocks}, bonds: #{bonds}, cash: #{cash}, total: #{total}"
-    # "stocks: #{stocks.class}, bonds: #{bonds.class}, cash: #{cash.class}, total: #{total.class}"
-  end
 
   def simulate_returns(returns, cash_interest_percentage = 0.015)
     # <CSV::Row year:2016 stock_real_return:0.0944563173735895 bonds_real_return:-0.03258893833814591 inflation_rate:0.02074622132966919>
@@ -291,9 +285,24 @@ class Wealth
 
     return temp.cents.to_f / total.cents
   end
+
+  private
+
+  def recalc_total
+    total.cents = stocks.cents + bonds.cents + cash.cents
+  end
+
+  def remainder_to_cash(total_cents)
+    cash.cents = total_cents - stocks.cents - bonds.cents
+  end
+
+  def to_s
+    "stocks: #{stocks}, bonds: #{bonds}, cash: #{cash}, total: #{total}"
+    # "stocks: #{stocks.class}, bonds: #{bonds.class}, cash: #{cash.class}, total: #{total.class}"
+  end
 end
 
-# A collection of Result objects
+# Overall results of the entire simulation.  A collection of Result objects.  Used for displaying results at end of simulation
 class Results
   using ArrayStats
   using StringColors
@@ -351,7 +360,7 @@ class Results
       median_final_wealth = Money.new(strategy_result[:run_results].map { |result| result.stats[:final_wealth].dollars }.median)
       max_final_wealth = Money.new(strategy_result[:run_results].map { |result| result.stats[:final_wealth].dollars }.max)
       # TODO: Allow showing these as ratios to the median strategy
-      num_zero_runs = num_zero_runs > 0 ? format('%3s', num_zero_runs).red : format('%3s', num_zero_runs)
+      num_zero_runs = num_zero_runs.positive? ? format('%3s', num_zero_runs).red : format('%3s', num_zero_runs)
       # result_string += "Zero runs: #{format('%3s', num_zero_runs)}/#{strategy_result[:run_results].count}"
       result_string += "Zero runs: #{num_zero_runs}/#{strategy_result[:run_results].count}"
       # result_string += ", Wealth - Median Min: #{format(wealth_format, median_min_wealth)}, Median Max: #{format(wealth_format, median_max_wealth)}"
@@ -359,7 +368,7 @@ class Results
       result_string += ", Withdrawals - Min: #{format(withdrawal_format, min_withdrawal)}, Max: #{format(withdrawal_format, max_withdrawal)}, Median: #{format(withdrawal_format, median_withdrawal)}"
       # TODO: Handle setting colors inside these lines without resetting the bg color
       # TODO: Color best value for each stat, like highest median withdrawal green, highest median final
-      result_string = strategy.strategy_num % 2 == 0 ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
+      result_string = (strategy.strategy_num % 2).zero? ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
 
       puts result_string
     end
@@ -368,7 +377,7 @@ class Results
   def display_runs_for_all_strategies
     # Results of every run (starting year)
     overall_superlatives
-    strategy_results.each do |strategy_hash, _strategy_result|
+    strategy_results.each_key do |strategy_hash|
       display_runs(strategy_hash:)
     end
   end
@@ -405,12 +414,9 @@ class Result
   def initialize(strategy:, options:)
     @strategy_hash = strategy.strategy_hash
     @options = options
-    # TODO: We need to store the data to reproduce this run, that could be starting year for the historical runs, but would have to be something like all years for random_years patterns
-    # For random values, it'd just have to be every interest rate for every year, so maybe we should just store that for all of them
     @years = [] # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
 
-    # Results we want to capture
-    # min/max withdrawal, hit 0?, unable to meet min limit?, end/start total value ratio, mean/median spending
+    # TODO: Results we want to capture: min/max withdrawal, hit 0?, unable to meet min limit?, end/start total value ratio, mean/median spending
   end
 
   def stats
@@ -419,10 +425,7 @@ class Result
       ending_wealths = years.map { |y| y[:ending_wealth].dollars }
       withdrawals = years.map { |y| y[:withdrawal].dollars }
       # TODO: Add num of years at min/max
-      # TODO: min_wealth Should only consider start of year value, not end of year, some strategies intentionally go to 0 at end
-      # stats_hash = { min_wealth: ending_wealths.min, max_wealth: ending_wealths.max, mean_wealth: ending_wealths.mean.round(2), median_wealth: ending_wealths.median.round(2) }
-      # stats_hash.merge!({ min_withdrawal: withdrawals.min, max_withdrawal: withdrawals.max, mean_withdrawal: withdrawals.mean.round(2), median_withdrawal: withdrawals.median.round(2) })
-
+      # min_wealth only considers start of year value, not end of year, some strategies intentionally go to 0 at end
       stats_hash = { min_wealth: Money.new(starting_wealths.min), max_wealth: Money.new(ending_wealths.max), mean_wealth: Money.new(ending_wealths.mean.round(2)), median_wealth: Money.new(ending_wealths.median.round(2)) }
       stats_hash.merge!({ final_wealth: Money.new(starting_wealths.last) })
       stats_hash.merge!({ min_withdrawal: Money.new(withdrawals.min), max_withdrawal: Money.new(withdrawals.max), mean_withdrawal: Money.new(withdrawals.mean.round(2)), median_withdrawal: Money.new(withdrawals.median.round(2)) })
@@ -430,30 +433,20 @@ class Result
     end
   end
 
-  def store_row_in_rates(row, year_num)
-    rates.append({ year_num: year_num, year: row[:year], stock_real_return: row[:stock_real_return], bonds_real_return: row[:bonds_real_return], inflation_rate: row[:inflation_rate] })
-  end
-
-  def format_pct(pct)
-    return format('%6.2f%%', (100.0 * pct).round(2))
-  end
-
   def display_all_years(message: nil, show_returns: false)
     puts "\nRun starting at #{years.first[:year]}#{message}"
-    # TODO: Same spacing for all runs? Can use overall_superlatives on results, have to pass in
     wealth_format = find_format_string_for_dollars(stats[:max_wealth])
     withdrawal_format = find_format_string_for_dollars(stats[:max_withdrawal])
     years.each_with_index do |year, ii|
-      # TODO: Show stock/bond/inflation rates?
       result_string = "Year #{year[:year]} - Age #{format('%3s', year[:age])} - Starting Wealth: #{format(wealth_format, year[:starting_wealth])}, Withdrawal: #{format(withdrawal_format, year[:withdrawal])}, Ending Wealth: #{format(wealth_format, year[:ending_wealth])}"
       result_string += ", Stock Returns: #{format_pct(year[:stock_real_return])}, Bond Returns: #{format_pct(year[:bonds_real_return])}, Inflation Rate: #{format_pct(year[:inflation_rate])}" if show_returns
-      result_string = ii % 2 == 0 ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
+      result_string = (ii % 2).zero? ? result_string.bg_gray_3.fg_gray_22 : result_string.bg_gray_6.fg_gray_22
       puts result_string
     end
   end
 end
 
-# class ExternalData
+# Loads generic data from CSVs, will be subclassed for different types of data
 class DataLoader
   attr_reader :file_name
 
@@ -462,14 +455,12 @@ class DataLoader
   end
 
   def data
-    @data ||= begin
-      # puts "Loading #{file_name}..."
-      CSV.open(file_name, headers: true, header_converters: :symbol, converters: %i[integer float]).map(&:to_h)
-    end
+    @data ||= CSV.open(file_name, headers: true, header_converters: :symbol, converters: %i[integer float]).map(&:to_h)
     # TODO: warn if not found, validate expected columns
   end
 end
 
+# Load historical returns data from CSV, shared for entire simulation
 class HistoricalReturns < DataLoader
   def first_year
     @first_year ||= data.first[:year]
@@ -480,7 +471,6 @@ class HistoricalReturns < DataLoader
   end
 
   def for_year(year)
-    # data.filter { |returns| returns[:year] == year }.first
     year_idx = year - first_year
     selected_year = data[year_idx]
     raise "Year not found #{year}" if selected_year.nil?
@@ -489,6 +479,7 @@ class HistoricalReturns < DataLoader
   end
 end
 
+# Load life expectancy data, contains various sources in a single file
 class LifeExpectancy < DataLoader
   def life_expectancy_data
     @life_expectancy_data ||= begin
@@ -496,7 +487,6 @@ class LifeExpectancy < DataLoader
       data.each do |data_row|
         temp_array[data_row[:age]] = data_row
       end
-      # remove_instance_variable(:@data) if defined?(@data)
       @data = [] if defined?(@data)
       temp_array
     end
@@ -506,16 +496,14 @@ class LifeExpectancy < DataLoader
     source = source.to_sym
     # <CSV::Row age:0 irs_590_2013:82.4 ha2_spreadsheet:92.4 irs_590_2024:84.6>
     life_expectancy_row = life_expectancy_data[age]
-    # TODO: age not found, source not found?
-    if life_expectancy_row.nil?
-      raise "No life expectancy data found for age #{age}"
-      # TODO: return closest?
-    end
+    raise "No life expectancy data found for age #{age}" if life_expectancy_row.nil?
 
+    # TODO: age not found, source not found?
     return life_expectancy_row[source]
   end
 end
 
+# A set of returns to use for a single run.  Can be historical returns, or could be random data.  A strategy should perform the same given the same ReturnsData object.
 class ReturnsData
   def self.historical_returns(file_name)
     @historical_returns ||= HistoricalReturns.new(file_name)
@@ -529,6 +517,8 @@ class ReturnsData
     @historical_market_data_filename = options[:historical_market_data_filename]
     @batches = generate_returns(options)
   end
+
+  private
 
   def historical_returns
     self.class.historical_returns(@historical_market_data_filename)
@@ -559,8 +549,7 @@ class ReturnsData
     elsif options[:simulation_pattern] == 'random_years'
       return generate_random_years(max_runs, years_to_simulate)
     else
-      # TODO: forwards and backwards (with and without wrap), random years, random values
-      # historical years, with 1 in x chance of jumping to random year every year
+      # TODO: random values?
       raise "Unknown simulation pattern #{options[:simulation_pattern]}"
     end
   end
@@ -631,7 +620,7 @@ class ReturnsData
   end
 end
 
-# Strategies, create child classes for specific strategies
+# A single generic strategy for a retirement.  Will be tested over many runs.  Consists of many YearStrategy objects, which will be specific strategies for each year.
 class Strategy
   attr_accessor :years, :description, :short_name, :strategy_num, :file_to_load, :life_expectancy
 
@@ -660,11 +649,72 @@ class Strategy
     }
   end
 
+  def self.get_strategy_class(strategy_name)
+    strategy_class = strategy_class_mapping[strategy_name.to_sym]
+    # TODO: Support 'same' as a strategy_name
+    raise "Unknown strategy `#{strategy_name}`" if strategy_class.nil?
+    return strategy_class
+  end
+
+  def self.convert_years(strategy, options)
+    # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
+    year_objs = []
+    prior_year_obj = nil
+    prior_year_hash = nil
+    year_hashes = strategy[:years]
+    default_values = strategy[:default_values]
+    gradient_years = convert_gradient_to_years(strategy[:gradient_values], options[:years_to_simulate]) unless strategy[:gradient_values].nil?
+    # TODO: What if there is both a global and years for same keys?
+    # TODO: Allow for repeat on years
+    (1..options[:years_to_simulate]).each do |year_num|
+      idx = year_num - 1
+      age = options[:age_at_start] + idx
+      years_remaining = options[:years_to_simulate] - idx
+      year_hash = year_hashes&.[](idx) || prior_year_hash
+      strategy_name = year_hash&.[](:strategy_name) || default_values&.[](:strategy_name)
+      gradient_for_year = gradient_years&.[](year_num)
+      year_obj = get_strategy_class(strategy_name).new(year_hash: year_hash, prior_year: prior_year_obj, default_values: default_values, gradient_for_year: gradient_for_year, year_num: year_num, age: age, years_remaining: years_remaining, options: options)
+      year_objs.append(year_obj)
+      prior_year_hash = year_hash
+      prior_year_obj = year_obj
+    end
+    return year_objs
+  end
+
+  def self.convert_gradient_to_years(gradient_values, years_to_simulate)
+    gradient_years = []
+    gradient_values.each do |gradient|
+      key = gradient[:param].to_sym
+      num_years = (gradient[:number_of_years] || years_to_simulate) - 1
+      starting_year = gradient[:starting_year] || 1
+      # TODO: Test to make sure we are starting on the first simulation year
+      ending_year = starting_year + num_years
+      if gradient[:start].is_a? Array
+        delta_per_year = []
+        gradient[:start].each_with_index do |_value, gradient_idx|
+          delta_per_year[gradient_idx] = (gradient[:end][gradient_idx].to_f - gradient[:start][gradient_idx]) / num_years
+        end
+        (starting_year..ending_year).each_with_index do |year_num, year_idx|
+          value_array = delta_per_year.map.with_index { |delta, delta_idx| (gradient[:start][delta_idx] + (year_idx * delta)).round(4) }
+          gradient_years[year_num] = { key => value_array }
+        end
+      elsif gradient[:start].is_a? Numeric
+        delta_per_year = (gradient[:end].to_f - gradient[:start]) / num_years
+        (starting_year..ending_year).each_with_index do |year_num, year_idx|
+          value = (gradient[:start] + (year_idx * delta_per_year)).round(4)
+          gradient_years[year_num] = { key => value }
+        end
+      else
+        raise "Invalid type #{gradient[:start].class} for gradient #{gradient[:start]}"
+      end
+    end
+    return gradient_years
+  end
+
   def initialize(options:, life_expectancy:, strategy_num:, file_to_load: nil, json: nil)
     raise "Strategy must have either file_to_load or json" if file_to_load.nil? && json.nil?
     json = File.read(file_to_load) unless file_to_load.nil?
     strategy_json = JSON.parse(json, symbolize_names: true)
-    # TODO: Move life_expectancy up to this object, don't need to attach it to each year class
     @years = self.class.convert_years(strategy_json, options)
     @description = strategy_json[:description]
     @short_name = strategy_json[:short_name]
@@ -676,16 +726,13 @@ class Strategy
   end
 
   def get_year(year_num)
-    # TODO: Replace 'same' values with last actual value, on file load
     return nil if year_num <= 0
     return years.last if year_num > @years.count
     return years[year_num - 1]
   end
 
   def strategy_hash
-    # Find hash
-    # Check hash if present, and if they mismatch, create a new file and warn
-    # Save hash to file if not already present
+    # TODO: Check hash if present, and if they mismatch, create a new file and warn
     # TODO: Convert to full alphanumeric space
     @strategy_hash ||= (Digest::SHA256.hexdigest significant_properties.to_s)[0..9]
   end
@@ -705,7 +752,6 @@ class Strategy
         years_count += 1
         current_strategy_name = strategy_name
       end
-      # Should we do infinity or something for these years since their unlimited?
       strategy_name_hashes.append({ strategy_name: current_strategy_name, years: years_count })
       strategy_name_hashes
     end
@@ -749,7 +795,6 @@ class Strategy
         }
         # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
         # TODO: What does get_year return for year 0? it should probably be nil
-        # TODO: Should simulation_year be a part of the strategy year object?
         withdrawal_amount = strategy_year.withdrawal(wealth, get_year(sim_year_index), result.years[sim_year_index - 1], simulation_year, life_expectancy)
         wealth.simulate_returns(simulation_year, options[:cash_interest_percentage])
         wealth.rebalance(strategy_year.allocation || options[:allocation])
@@ -765,14 +810,14 @@ class Strategy
   private
 
   def significant_properties
-    # Strip out all comments and descriptions, return a concatenated string of all the significant properties of this object
+    # Strip out all comments and descriptions, return a concatenated string of all the properties that meaningfully change the outcome of this strategy
     # TODO: Remove nils? 0s?
     properties = {}
     years_filtered = []
     years.each do |year|
       years_filtered.append(
         year.instance_variables.map do |variable|
-          # Do these need to be sorted?
+          # TODO: Do these need to be sorted?
           next if %i[@life_expectancy @withdrawn_amount].include? variable
           # { variable => year.instance_variable_get(variable) } # This version is useful for debugging
           year.instance_variable_get(variable)
@@ -782,102 +827,22 @@ class Strategy
     properties.merge!({ years: years_filtered })
     return properties
   end
-
-  def self.get_strategy_class(strategy_name)
-    # strategy_class_mapping = {
-    #   accumulation: Accumulation,
-    #   constant_dollar: ConstantDollar,
-    #   constant_percentage: ConstantPercentage,
-    #   one_over_n: OneOverN,
-    #   variable_percentage_withdrawal: VariablePercentageWithdrawal,
-    #   dynamic_safe_withdrawal_rate: DynamicSafeWithdrawalRate,
-    #   endowment: Endowment,
-    #   guyton_klinger: GuytonKlinger,
-    #   ninity_five_percent_rule: NinityFivePercentRule,
-    #   cape_based: CapeBased,
-    #   sensible_withdrawals: SensibleWithdrawals,
-    #   hebeler_autopilot_1: HebelerAutopilot1,
-    #   hebeler_autopilot_2: HebelerAutopilot2,
-    #   vanguard_dynamic_spending: VanguardDynamicSpending
-    # }
-    strategy_class = strategy_class_mapping[strategy_name.to_sym]
-    # TODO: Support 'same' as a strategy_name
-    raise "Unknown strategy `#{strategy_name}`" if strategy_class.nil?
-    return strategy_class
-  end
-
-  def self.convert_gradient_to_years(gradient_values, years_to_simulate)
-    gradient_years = []
-    gradient_values.each do |gradient|
-      key = gradient[:param].to_sym
-      num_years = (gradient[:number_of_years] || years_to_simulate) - 1
-      starting_year = gradient[:starting_year] || 1
-      # TODO: Test to make sure we are starting on the first simulation year
-      ending_year = starting_year + num_years
-      # TODO: Support arrays for allocation
-      if gradient[:start].is_a? Array
-        delta_per_year = []
-        gradient[:start].each_with_index do |_value, gradient_idx|
-          delta_per_year[gradient_idx] = (gradient[:end][gradient_idx].to_f - gradient[:start][gradient_idx]) / num_years
-        end
-        (starting_year..ending_year).each_with_index do |year_num, year_idx|
-          value_array = delta_per_year.map.with_index { |delta, delta_idx| (gradient[:start][delta_idx] + (year_idx * delta)).round(4) }
-          gradient_years[year_num] = { key => value_array }
-        end
-      elsif gradient[:start].is_a? Numeric
-        delta_per_year = (gradient[:end].to_f - gradient[:start]) / num_years
-        (starting_year..ending_year).each_with_index do |year_num, year_idx|
-          value = (gradient[:start] + (year_idx * delta_per_year)).round(4)
-          gradient_years[year_num] = { key => value }
-        end
-      else
-        raise "Invalid type #{gradient[:start].class} for gradient #{gradient[:start]}"
-      end
-    end
-    return gradient_years
-  end
-
-  def self.convert_years(strategy, options)
-    # Loop over year_hashes array and convert them to the appropriate classes, as well as fill in blanks
-    year_objs = []
-    prior_year_obj = nil
-    prior_year_hash = nil
-    year_hashes = strategy[:years]
-    default_values = strategy[:default_values]
-    gradient_years = convert_gradient_to_years(strategy[:gradient_values], options[:years_to_simulate]) unless strategy[:gradient_values].nil?
-    # TODO: What if there is both a global and years for same keys?
-    # TODO: Allow for repeat on years
-    (1..options[:years_to_simulate]).each do |year_num|
-      idx = year_num - 1
-      age = options[:age_at_start] + idx
-      years_remaining = options[:years_to_simulate] - idx
-      year_hash = year_hashes&.[](idx) || prior_year_hash
-      strategy_name = year_hash&.[](:strategy_name) || default_values&.[](:strategy_name)
-      gradient_for_year = gradient_years&.[](year_num)
-      year_obj = get_strategy_class(strategy_name).new(year_hash: year_hash, prior_year: prior_year_obj, default_values: default_values, gradient_for_year: gradient_for_year, year_num: year_num, age: age, years_remaining: years_remaining, options: options)
-      year_objs.append(year_obj)
-      prior_year_hash = year_hash
-      prior_year_obj = year_obj
-    end
-    return year_objs
-  end
 end
 
+# A generic strategy for a single year of retirement.  Subclasses for specific strategies implementations.
 class YearStrategy
-  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :global_min_withdrawal, :global_max_withdrawal, :allocation
   # TODO: In each subclass document all parameters and give a way to display them in UI, loop over strategy_class_mapping
+  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :global_min_withdrawal, :global_max_withdrawal, :allocation
 
-  def self.get_arg_value(year_hash:, prior_year:, default_values: {}, gradient_for_year: {}, arg_name:, required: true, default: nil)
-    # TODO: Is prior_year a hash or an object?
-    # TODO: Prefer strat default values over previous year fallback?
-
+  def self.get_arg_value(year_hash:, prior_year:, arg_name:, default_values: {}, gradient_for_year: {}, required: true, default: nil)
+    # A waterfall of various fallbacks we can use to get the value for this year
+    # TODO: Is this the right order of precedence?
     return prior_year.send(arg_name) if year_hash&.[](arg_name) == 'same' && !prior_year.nil?
     return year_hash&.[](arg_name) unless year_hash&.[](arg_name).nil?
     return gradient_for_year&.[](arg_name) unless gradient_for_year&.[](arg_name).nil?
     return prior_year.send(arg_name) unless prior_year.nil?
     return default_values&.[](arg_name) unless default_values&.[](arg_name).nil?
     return default unless default.nil?
-
     puts "Warning: Cannot find value for #{arg_name}" if required
     return nil
   end
@@ -896,23 +861,7 @@ class YearStrategy
     @allocation = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :allocation, required: false)
   end
 
-  def check_withdrawal_request(wealth, withdrawal_request)
-    # TODO: Test to make sure these withdrawal limits interact properly
-    withdrawal_request = withdrawal_request.clamp(min_withdrawal..max_withdrawal)
-    withdrawal_request = withdrawal_request.clamp(global_min_withdrawal..global_max_withdrawal)
-    withdrawal_request = withdrawal_request > wealth.total.dollars ? wealth.total.dollars : withdrawal_request
-    return withdrawal_request
-  end
-
-  def make_withdrawal(withdrawal_request, wealth)
-    withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
-    # TODO: These objects are shared between runs, so should this withdrawn_amount be on the strategy year object?
-    self.withdrawn_amount = wealth.withdrawal(withdrawal_request)
-    return withdrawn_amount
-  end
-
   def withdrawal(*)
-    # TODO: Should we have a base method in the base class with common stuff like checking if we have enough to withdrawal?
     raise "Method withdrawal not implemented on class `#{self.class}`"
   end
 
@@ -923,8 +872,26 @@ class YearStrategy
   def class_description
     self.class.instance_variable_get('@class_description')
   end
+
+  private
+
+  def make_withdrawal(withdrawal_request, wealth)
+    withdrawal_request = check_withdrawal_request(wealth, withdrawal_request)
+    # TODO: These objects are shared between runs, so should this withdrawn_amount be on the strategy year object?
+    self.withdrawn_amount = wealth.withdrawal(withdrawal_request)
+    return withdrawn_amount
+  end
+
+  def check_withdrawal_request(wealth, withdrawal_request)
+    # TODO: Test to make sure these withdrawal limits interact properly
+    withdrawal_request = withdrawal_request.clamp(min_withdrawal..max_withdrawal)
+    withdrawal_request = withdrawal_request.clamp(global_min_withdrawal..global_max_withdrawal)
+    withdrawal_request = withdrawal_request > wealth.total.dollars ? wealth.total.dollars : withdrawal_request
+    return withdrawal_request
+  end
 end
 
+# Specific strategy implementation
 class Accumulation < YearStrategy
   @friendly_name = "Accumulation"
   # TODO: Include description of parameters
@@ -943,6 +910,7 @@ class Accumulation < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class ConstantDollar < YearStrategy
   @friendly_name = "Constant Dollar"
   @class_description = "Withdrawal the same number of dollars every year, adjusted for inflation."
@@ -959,6 +927,7 @@ class ConstantDollar < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class ConstantPercentage < YearStrategy
   @friendly_name = "Constant Percentage"
   @class_description = "Withdrawal the same percentage of your total portfolio every year. AKA the 4% rule, although the percentage can be configured."
@@ -975,6 +944,7 @@ class ConstantPercentage < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class OneOverN < YearStrategy
   @friendly_name = "1/N"
   @class_description = "Withdrawal 1/N of your portfolio, where N is how many years are remaining in your retirement.  For long retirements will start as a low percentage and gradually increase to a very high percentage, reaching 100% in the last year.  Intentionally will end with a $0 portfolio."
@@ -985,19 +955,21 @@ class OneOverN < YearStrategy
     @target_end_portfolio_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :target_end_portfolio_value, default: 0)
   end
 
-  def find_withdrawal_percentage
-    # TODO: Implement target_end_portfolio_value
-    return 1.0 / years_remaining
-  end
-
   def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
     withdrawal_percentage = find_withdrawal_percentage
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
   end
+
+  private
+
+  def find_withdrawal_percentage
+    # TODO: Implement target_end_portfolio_value
+    return 1.0 / years_remaining
+  end
 end
 
-# TODO: Should this inherit from ConstantPercentage?
+# Specific strategy implementation
 class VariablePercentageWithdrawal < YearStrategy
   @friendly_name = "Variable Percentage Withdrawal (VPW)"
   @class_description = "Looks at your stocks/bonds ratio and years remaining in retirement to calculate a withdrawal percentage using the PMT formula.  Developed by the Bogleheads community."
@@ -1005,19 +977,20 @@ class VariablePercentageWithdrawal < YearStrategy
 
   def initialize(year_hash:, year_num:, age:, years_remaining:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
     super
-    # Some variables we may want:
-    # age_at_end, 100 by default
-    # birth_year and retirement_year, or age_at_start
-    # bonds_growth_trend, stocks_growth_trend, (1.9 and 5.0 by default)
-    # future_value, default to 0
-    # max_percentage, min_percentage
-
     # TODO: Handle all cash portfolio
     # TODO: Create two versions of percent config variables, and allow use of either.  _pct for 4 and _fraction for 0.04
     @bonds_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :bonds_growth_trend, default: 0.019) # TODO: Figure out how to support 1.9 vs 0.019 in the json
     @stocks_growth_trend = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :stocks_growth_trend, default: 0.050)
     @future_value = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :future_value, default: 0)
   end
+
+  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+    withdrawal_percentage = find_withdrawal_percentage(wealth)
+    withdrawal_request = wealth.total.dollars * withdrawal_percentage
+    return make_withdrawal(withdrawal_request, wealth)
+  end
+
+  private
 
   def find_rate(wealth)
     return 0 if wealth.total.cents.zero?
@@ -1040,14 +1013,9 @@ class VariablePercentageWithdrawal < YearStrategy
     withdrawal_percentage = pmt(rate, num_payments)
     return withdrawal_percentage
   end
-
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
-    withdrawal_percentage = find_withdrawal_percentage(wealth)
-    withdrawal_request = wealth.total.dollars * withdrawal_percentage
-    return make_withdrawal(withdrawal_request, wealth)
-  end
 end
 
+# Specific strategy implementation
 class DynamicSafeWithdrawalRate < YearStrategy
   @friendly_name = "Dynamic Safe Withdrawal Rate"
   @class_description = "Similar to 1/N, starts with a low withdrawal percentage that gradually increases.  The percentage is not based on market conditions or portfolio size, just years remaining.  Based on the concept of writing yourself an annuity every year."
@@ -1059,18 +1027,21 @@ class DynamicSafeWithdrawalRate < YearStrategy
     @inflation_assumption = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :inflation_assumption, default: 0.02)
   end
 
-  def find_withdrawal_percentage
-    withdrawal_percentage = (roi_assumption - inflation_assumption) / (1 - ((1 + inflation_assumption) / (1 + roi_assumption))**years_remaining)
-    return withdrawal_percentage
-  end
-
   def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
     withdrawal_percentage = find_withdrawal_percentage
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
   end
+
+  private
+
+  def find_withdrawal_percentage
+    withdrawal_percentage = (roi_assumption - inflation_assumption) / (1 - ((1 + inflation_assumption) / (1 + roi_assumption))**years_remaining)
+    return withdrawal_percentage
+  end
 end
 
+# Specific strategy implementation
 class Endowment < YearStrategy
   @friendly_name = "Endowment"
   @class_description = "Combines previous year withdrawal with set percentage of portfolio to ensure a gradual progression.  Similar to the Constant Percentage strategy, but averaging that and the prior year.  Both the percentage of this year, and the weighting between current portfolio and the prior year's withdrawal can be configured."
@@ -1094,6 +1065,7 @@ class Endowment < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class GuytonKlinger < YearStrategy
   attr_accessor
   @friendly_name = "Guyton-Klinger"
@@ -1105,11 +1077,12 @@ class GuytonKlinger < YearStrategy
     raise "GuytonKlinger is not implemented"
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(_wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
     raise "GuytonKlinger is not implemented"
   end
 end
 
+# Specific strategy implementation
 class NinityFivePercentRule < YearStrategy
   @friendly_name = "95% Rule"
   @class_description = "Takes the greater of a Constant Percentage of the current portfolio or a set percentage of last year's withdrawal.  Similar to the Constant Percentage strategy, but the year to year withdrawal amount will never drop too much, at the trade off of being slower to respond to market conditions."
@@ -1125,7 +1098,7 @@ class NinityFivePercentRule < YearStrategy
     withdrawal_request = if prior_year.nil? || prior_year.withdrawn_amount.nil?
                            wealth.total.dollars * withdrawal_percentage
                          else
-                           # TODO: Doesn't match ficalc.app, which seems to adjust for inflation, but should already be dealing with real dollars
+                           # Doesn't match ficalc.app, which seems to adjust for inflation, but should already be dealing with real dollars
                            [(withdrawal_percentage * wealth.total.dollars), (prior_year_min_percentage * prior_year.withdrawn_amount)].max
                          end
 
@@ -1133,6 +1106,7 @@ class NinityFivePercentRule < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class CapeBased < YearStrategy
   @friendly_name = "CAPE Based"
   @class_description = "Uses the CAPE (AKA Shiller P/E), which is essentially a 10 year average of how the stock market is doing, to determine the withdrawal percentage."
@@ -1144,6 +1118,14 @@ class CapeBased < YearStrategy
     @cape_multiplier = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :cape_multiplier, default: 0.04)
   end
 
+  def withdrawal(wealth, _prior_year, _prior_year_result, simulation_year, _life_expectancy)
+    withdrawal_percentage = find_withdrawal_percentage(simulation_year)
+    withdrawal_request = wealth.total.dollars * withdrawal_percentage
+    return make_withdrawal(withdrawal_request, wealth)
+  end
+
+  private
+
   def find_withdrawal_percentage(simulation_year)
     # TODO: What do we do in 1871 when we don't have a CAPE yet?
     if simulation_year[:cape].nil? || simulation_year[:cape] == 'null'
@@ -1153,14 +1135,9 @@ class CapeBased < YearStrategy
     withdrawal_percentage = base_withdrawal_percentage + (cape_multiplier * (1 / simulation_year[:cape]))
     return withdrawal_percentage
   end
-
-  def withdrawal(wealth, _prior_year, _prior_year_result, simulation_year, _life_expectancy)
-    withdrawal_percentage = find_withdrawal_percentage(simulation_year)
-    withdrawal_request = wealth.total.dollars * withdrawal_percentage
-    return make_withdrawal(withdrawal_request, wealth)
-  end
 end
 
+# Specific strategy implementation
 class SensibleWithdrawals < YearStrategy
   @friendly_name = "Sensible Withdrawals"
   @class_description = "Start with a low base withdrawal percentage and in any year in which your portfolio increases in value (after your withdrawals and adjusting for inflation) you take some percentage of the increase.  This means that in 'good' years your potentially will withdrawal a lot more, but in 'bad' years you'll be limited to your base withdrawal rate."
@@ -1176,18 +1153,11 @@ class SensibleWithdrawals < YearStrategy
 
   def withdrawal(wealth, prior_year, prior_year_result, _simulation_year, _life_expectancy)
     # TODO: Since we're referencing the prior year, do we need to adjust for inflation, or are they all already in real dollars so we don't?
-    unless prior_year_result[:ending_wealth].nil?
-      # prior_year_result: {year: 1949, year_num: 0, starting_wealth: #<Money:0x00007fad4bd92a38 @value=200000000>, stock_real_return: 0.18883678979038399, bonds_real_return: 0.04415197279878802, inflation_rate: -0.020746887966805017}
-      # withdrawal_request: 60000.0
-      # prior_year: #<SensibleWithdrawals:0x00007fad4bc4fdd8 @strategy_name="sensible_withdrawals", @year_num=1, @age=40, @years_remaining=50, @additional_income=0, @additional_spend=0, @min_withdrawal=60000, @max_withdrawal=150000, @base_withdrawal_rate=0.03, @extra_withdrawal_rate=0.1, @withdrawn_amount=60000.0>
-      prior_year_gains = prior_year_result[:ending_wealth].dollars - prior_year_result[:starting_wealth].dollars
-      # prior_year_gains = prior_year_result[:ending_wealth].dollars - (prior_year_result[:starting_wealth].dollars / (1 + prior_year_result[:inflation_rate]))
-    end
+    prior_year_gains = prior_year_result[:ending_wealth].dollars - prior_year_result[:starting_wealth].dollars unless prior_year_result[:ending_wealth].nil?
 
     if prior_year.nil? || prior_year.withdrawn_amount.nil?
       withdrawal_request = base_withdrawal_amount
     elsif prior_year_gains.positive?
-      # TODO: Does not match ficalc.app
       # I think ficalc is not correctly accounting for inflation, given 100% cash with 1% saving rate, a 0% base withdrawal and 100% extras withdrawal, every year is about $10k withdrawal, even years with high inflation where 1% would not beat it
       withdrawal_request = base_withdrawal_amount + (prior_year_gains * extra_withdrawal_rate)
     else
@@ -1198,6 +1168,7 @@ class SensibleWithdrawals < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class HebelerAutopilot1 < YearStrategy
   @friendly_name = "Hebeler Autopilot 1"
   @class_description = "Uses IRS life expectancy tables (usually used for RMD determinations) combined with last year's withdrawal.  The base formula is: 0.5 x (Last year's withdrawal amount x (1 + Inflation %) + Last year's ending balance / RMD)"
@@ -1226,6 +1197,7 @@ class HebelerAutopilot1 < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class HebelerAutopilot2 < YearStrategy
   @friendly_name = "Hebeler Autopilot 2"
   @class_description = "Similar to Hebeler Autopilot 1, except instead of just taking portfolio / RMD, the RMD (ie, life expectancy) is used in the PMT formula.  The result is combined with the previous year as in HA 1."
@@ -1260,6 +1232,7 @@ class HebelerAutopilot2 < YearStrategy
   end
 end
 
+# Specific strategy implementation
 class VanguardDynamicSpending < YearStrategy
   @friendly_name = "Vanguard Dynamic Spending"
   @class_description = "Developed by Vanguard, this is essentially the Constant Percentage strategy with guardrails to ensure the year to year withdrawal never changes by too much.  Similar to the 95% rule."
@@ -1287,6 +1260,7 @@ class VanguardDynamicSpending < YearStrategy
   end
 end
 
+# The menu used at the end of the simulation for displaying results
 class Menu
   attr_accessor :current_menu, :results, :current_strategy_hash, :current_run_number
 
@@ -1321,7 +1295,6 @@ class Menu
   end
 
   def main_menu
-    # Intercept ctrl chars and echo them back to the system?
     puts "\nResults Viewer - Main Menu\n"
 
     this_menu = { s: { message: 'Strategy details', method: 'strategy_details' } }
@@ -1350,7 +1323,7 @@ class Menu
         @current_strategy_hash = strategy_choice
         return current_strategy_results
         # TODO: Are we showing 0 indexed arrays to user?
-      elsif strategy_choice.to_i > 0
+      elsif strategy_choice.to_i >= 0
         @current_strategy_hash = results.strategy_results.to_a[strategy_choice.to_i][0]
         return current_strategy_results
       else
@@ -1363,11 +1336,11 @@ class Menu
     loop do
       puts "Enter run number"
       run_choice = gets.chomp
-      if run_choice.to_i > 0
+      if run_choice.to_i >= 0
         @current_run_number = run_choice.to_i
         return
       else
-        puts "Invalid strategy"
+        puts "Invalid run"
       end
     end
   end
