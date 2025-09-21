@@ -204,5 +204,4 @@ end
 # TODO: Results
 # TODO: Result
 
-
 # rubocop:enable Style/NumericLiterals

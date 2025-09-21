@@ -6,7 +6,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250920)'
+VERSION = '0.1 (20250921)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -35,7 +35,6 @@ OptionParser.new do |opts|
   opts.on('--global_min_withdrawal AMOUNT', Integer, 'Minimum withdrawal limit to be used for all strategies, in addition to any withdrawal limit specified in the strategy.')
   opts.on('--global_max_withdrawal AMOUNT', Integer, 'Maximum withdrawal limit to be used for all strategies, in addition to any withdrawal limit specified in the strategy.')
   opts.on('-i', '--interactive', TrueClass, 'Interactive mode allows you to examine results after simulation ends')
-
 end.parse!(into: options)
 # TODO: Aliases for some common variations of these?
 
@@ -106,7 +105,7 @@ end
 # Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
 # Show details stats for 1 strat, 1%/10% percentile (top and bottom) withdrawal, wealth
 
-if options[:interactive]
+if options[:interactive] && !options[:descriptions]
   menu = Menu.new(results)
   menu.main_menu
 end

@@ -51,7 +51,6 @@ class TestWealth < Minitest::Test
     @wealth_small = Wealth.new(stocks: 1.01, bonds: 1, cash: 1)
     @wealth_all_stocks = Wealth.new(stocks: 1000, bonds: 0, cash: 0)
     @wealth_all_bonds = Wealth.new(stocks: 0, bonds: 1000, cash: 0)
-
   end
 
   def test_that_allocation_assignment_works
