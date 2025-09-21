@@ -682,12 +682,17 @@ class Strategy
     default_values = strategy[:default_values]
     gradient_years = convert_gradient_to_years(strategy[:gradient_values], options[:years_to_simulate]) unless strategy[:gradient_values].nil?
     # TODO: What if there is both a global and years for same keys?
-    # TODO: Allow for repeat on years
+    year_idx = 0
     (1..options[:years_to_simulate]).each do |year_num|
-      idx = year_num - 1
-      age = options[:age_at_start] + idx
-      years_remaining = options[:years_to_simulate] - idx
-      year_hash = year_hashes&.[](idx) || prior_year_hash
+      age = options[:age_at_start] + year_num - 1
+      years_remaining = options[:years_to_simulate] - (year_num - 1)
+      if !prior_year_hash.nil? && !prior_year_hash[:repeat_for_years].nil? && prior_year_hash[:repeat_for_years] > 1
+        year_hash = prior_year_hash
+        year_hash[:repeat_for_years] = year_hash[:repeat_for_years] - 1
+      else
+        year_hash = year_hashes&.[](year_idx) || prior_year_hash
+        year_idx += 1
+      end
       strategy_name = year_hash&.[](:strategy_name) || default_values&.[](:strategy_name)
       gradient_for_year = gradient_years&.[](year_num)
       year_obj = get_strategy_class(strategy_name).new(year_hash: year_hash, prior_year: prior_year_obj, default_values: default_values, gradient_for_year: gradient_for_year, year_num: year_num, age: age, years_remaining: years_remaining, options: options)
@@ -868,7 +873,7 @@ class YearStrategy
     global_min_withdrawal: 'The global minimum amount to withdrawal, set in options for the entire simulation',
     global_max_withdrawal: 'The global maximum amount to withdrawal, set in options for the entire simulation'
   }
-  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :global_min_withdrawal, :global_max_withdrawal, :allocation
+  attr_accessor :strategy_name, :year_num, :age, :years_remaining, :additional_income, :additional_spend, :min_withdrawal, :max_withdrawal, :withdrawn_amount, :global_min_withdrawal, :global_max_withdrawal, :allocation, :repeat_for_years
 
   def self.get_arg_value(year_hash:, prior_year:, arg_name:, default_values: {}, gradient_for_year: {}, required: true, default: nil)
     # A waterfall of various fallbacks we can use to get the value for this year
@@ -895,6 +900,7 @@ class YearStrategy
     @min_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :min_withdrawal, required: false)
     @max_withdrawal = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :max_withdrawal, required: false)
     @allocation = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :allocation, required: false)
+    @repeat_for_years = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :repeat_for_years, required: false)
   end
 
   def withdrawal(*)
@@ -910,7 +916,7 @@ class YearStrategy
   end
 
   def properties
-    @properties = { name: friendly_name, age: age, year: year_num, remaining: years_remaining, allocation: allocation, additional_income: additional_income, additional_spend: additional_spend, min_withdrawal: min_withdrawal, max_withdrawal: max_withdrawal, global_min_withdrawal: global_min_withdrawal, global_max_withdrawal: global_max_withdrawal }
+    @properties = { name: friendly_name, age: age, year: year_num, remaining: years_remaining, allocation: allocation, additional_income: additional_income, additional_spend: additional_spend, min_withdrawal: min_withdrawal, max_withdrawal: max_withdrawal, global_min_withdrawal: global_min_withdrawal, global_max_withdrawal: global_max_withdrawal, repeat_for_years: repeat_for_years }
   end
 
   private
