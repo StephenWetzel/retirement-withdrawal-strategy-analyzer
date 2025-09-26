@@ -371,10 +371,14 @@ class Results
       median_final_wealth = Money.new(strategy_result[:run_results].map { |result| result.stats[:final_wealth].dollars }.median)
       max_final_wealth = Money.new(strategy_result[:run_results].map { |result| result.stats[:final_wealth].dollars }.max)
       # TODO: Allow showing these as ratios to the median strategy
+      # TODO: Show failures as percentage or num
+      # TODO: Show num/pct where portfolio grew to 2x/3x/5x start (allow defining what x qualifies)
+      # TODO: Allow defining what is a failure
+      # TODO: Show percentiles (like 10/90% wealth, withdrawal)
+      # TODO: Show results for first x years
+      # TODO: Determine which of above to do as options or via the end menu
       num_zero_runs = num_zero_runs.positive? ? format('%3s', num_zero_runs).red : format('%3s', num_zero_runs)
-      # result_string += "Zero runs: #{format('%3s', num_zero_runs)}/#{strategy_result[:run_results].count}"
       result_string += "Zero runs: #{num_zero_runs}/#{strategy_result[:run_results].count}"
-      # result_string += ", Wealth - Median Min: #{format(wealth_format, median_min_wealth)}, Median Max: #{format(wealth_format, median_max_wealth)}"
       result_string += ", Min Final: #{format(wealth_format, min_final_wealth)}, Median Final: #{format(wealth_format, median_final_wealth)}, Max Final: #{format(wealth_format, max_final_wealth)}"
       result_string += ", Withdrawals - Min: #{format(withdrawal_format, min_withdrawal)}, Max: #{format(withdrawal_format, max_withdrawal)}, Median: #{format(withdrawal_format, median_withdrawal)}"
       # TODO: Handle setting colors inside these lines without resetting the bg color
