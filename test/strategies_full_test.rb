@@ -22,7 +22,8 @@ class TestStrategyFull < Minitest::Test
       ]
     }.to_json
     four_pct_strat = Strategy.new(options: options, life_expectancy:, strategy_num: 1, json: four_pct_strat)
-    @four_pct_strat_results = four_pct_strat.simulate_years(options)
+    historical_years = ReturnsData.new(options)
+    @four_pct_strat_results = four_pct_strat.simulate_years(options, historical_years)
 
     multi_strats = {
       "description": "Accumulation, then percentage, then constant dollar",
@@ -54,7 +55,7 @@ class TestStrategyFull < Minitest::Test
       ]
     }.to_json
     multi_strats = Strategy.new(json: multi_strats, options: options, life_expectancy: life_expectancy, strategy_num: 1)
-    @multi_strats_results = multi_strats.simulate_years(options)
+    @multi_strats_results = multi_strats.simulate_years(options, historical_years)
   end
 
   # 1949 is the start of a particularly good run, including negative inflation

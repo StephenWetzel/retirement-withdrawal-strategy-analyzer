@@ -6,7 +6,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250925)'
+VERSION = '0.1 (20250929)'
 puts "Version #{VERSION}"
 
 options = JSON.parse(File.read('defaults.json'), symbolize_names: true)
@@ -81,24 +81,25 @@ end
 
 def simulate(options)
   # Loop over years
+  historical_years = ReturnsData.new(options)
   results = Results.new(options)
   strategies = load_strategies(options)
   puts "\nSimulating..." unless options[:quiet]
   strategies.each do |strategy|
     # TODO: allow min/max year used, blocklist of ignored years
-    results_for_this_strategy = strategy.simulate_years(options)
+    results_for_this_strategy = strategy.simulate_years(options, historical_years)
     results.add_result(strategy, results_for_this_strategy)
   end
   results.display_full_year_details if options[:results_detail_level] >= 3 # details of every simulation year
   results.display_runs_for_all_strategies if options[:results_detail_level] >= 2
   results.display_strategy_summary if options[:results_detail_level] >= 1 # summary of strategies
-  return results
+  return historical_years, results
 end
 
 if options[:descriptions]
   Strategy.show_class_descriptions
 else
-  results = simulate(options)
+  historical_years, results = simulate(options)
 end
 
 # TODO: Hold at end and ask user if they want to do anything else
@@ -106,7 +107,7 @@ end
 # Show details stats for 1 strat, 1%/10% percentile (top and bottom) withdrawal, wealth
 
 if options[:interactive] && !options[:descriptions]
-  menu = Menu.new(results)
+  menu = Menu.new(results, historical_years)
   menu.main_menu
 end
 

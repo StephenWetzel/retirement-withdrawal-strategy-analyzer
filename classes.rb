@@ -759,8 +759,7 @@ class Strategy
 
   def strategy_hash
     # TODO: Check hash if present, and if they mismatch, create a new file and warn
-    # TODO: Convert to full alphanumeric space
-    @strategy_hash ||= (Digest::SHA256.hexdigest significant_properties.to_s)[0..9]
+    @strategy_hash ||= (Digest::SHA256.hexdigest significant_properties.to_s).hex.to_s(36)[0, 8]
   end
 
   def strategy_name_hashes
@@ -802,12 +801,11 @@ class Strategy
     end
   end
 
-  def simulate_years(options)
+  def simulate_years(options, historical_years)
     start_dt = Time.now
     print "#{format('%2d', strategy_num)} #{strategy_hash} #{short_name} - #{display_strategy_names} - #{file_to_load}" unless options[:quiet]
     simulation_number = 0
     results_for_this_strategy = []
-    historical_years = ReturnsData.new(options)
     historical_years.batches.each do |retirement_run|
       simulation_number += 1
       result = Result.new(strategy: self, options: options)
@@ -1416,11 +1414,13 @@ end
 # The menu used at the end of the simulation for displaying results
 class Menu
   include TextHelper
-  attr_accessor :current_menu, :results, :current_strategy_hash, :current_run_number
+  attr_accessor :current_menu, :results, :historical_years, :current_strategy_hash, :current_run_number
 
-  def initialize(results)
+  def initialize(results, historical_years)
     require 'io/console'
     @results = results
+    @historical_years = historical_years
+    # TODO: Show historical_years in some way, or export to file
   end
 
   def current_strategy_results
