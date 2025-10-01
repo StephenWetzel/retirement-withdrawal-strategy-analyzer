@@ -155,7 +155,9 @@ end
 class Options
   attr_accessor :options
 
-  def initialize
+  def initialize(default_options_file = 'defaults.json')
+    @default_options_file = default_options_file
+    @messages = []
     assign_defaults
     OptionParser.new do |opts|
       opts.banner = "Usage: analyzer.rb [options]"
@@ -186,11 +188,20 @@ class Options
     puts "Options: #{@options}" unless @options[:quiet]
     Money.display_cents = false if @options[:no_cents]
     validate
+    @messages.each { |message| puts message } unless @options[:quiet]
+  end
+
+  private
+
+  def defaults_file
+    return File.read(@default_options_file) if File.file?(@default_options_file)
+    # puts "No #{@default_options_file} file found"
+    @messages.append("No #{@default_options_file} file found")
+    return '{}'
   end
 
   def assign_defaults
-    default_options_file = 'defaults.json'
-    @options = File.file?(default_options_file) ? JSON.parse(File.read(default_options_file), symbolize_names: true) : {}
+    @options = JSON.parse(defaults_file, symbolize_names: true)
     @options[:age_at_start] ||= 60
     @options[:years_to_simulate] ||= 30
     @options[:starting_wealth] ||= 1_000_000
@@ -204,6 +215,12 @@ class Options
     @options[:seed] ||= Random.rand(100_000)
     @options[:max_runs] ||= 100
     @options[:jump_chance] ||= 10
+  end
+
+  def test_file(key, rule)
+    return true if options[key] && rule[:file_must_exist] && !File.file?(options[key])
+    return true if options[key] && rule[:path_must_exist] && !File.exist?(options[key])
+    return false
   end
 
   def validate
@@ -226,12 +243,10 @@ class Options
       raise "Value missing for #{key}" if rule[:required] && options[key].nil?
       raise "Invalid value #{options[key]} for #{key} (must be greater than or equal to #{rule[:min]})" if options[key] && rule[:min] && options[key] < rule[:min]
       raise "Invalid value #{options[key]} for #{key} (must be less than or equal to #{rule[:max]})" if options[key] && rule[:max] && options[key] > rule[:max]
-      raise "Invalid value #{options[key]} for #{key} (File does not exist)" if options[key] && rule[:file_must_exist] && !File.file?(options[key])
-      raise "Invalid value #{options[key]} for #{key} (File or Folder does not exist)" if options[key] && rule[:path_must_exist] && !File.exist?(options[key])
+      raise "Invalid value #{options[key]} for #{key} (File or Folder does not exist)" if test_file(key, rule)
     end
 
     raise "Allocation must add up to 100% #{options[:allocation]}" if @options[:allocation].sum != 100
-    raise "File not found" unless File.file?(options[:historical_market_data_filename])
   end
 end
 
