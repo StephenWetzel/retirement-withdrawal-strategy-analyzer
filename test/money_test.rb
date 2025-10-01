@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'test_helper'
-require_relative "../classes"
-
 # rubocop:disable Style/NumericLiterals
 
 # Test the Money class
