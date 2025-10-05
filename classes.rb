@@ -195,7 +195,6 @@ class Options
 
   def defaults_file
     return File.read(@default_options_file) if File.file?(@default_options_file)
-    # puts "No #{@default_options_file} file found"
     @messages.append("No #{@default_options_file} file found")
     return '{}'
   end
@@ -738,7 +737,7 @@ end
 class Strategy
   include TextHelper
   extend TextHelper
-  attr_accessor :years, :description, :short_name, :strategy_num, :file_to_load, :life_expectancy
+  attr_accessor :years, :description, :short_name, :strategy_num, :file_to_load, :life_expectancy, :options
 
   def self.show_class_descriptions
     strategy_class_mapping.each_value do |strategy_class|
@@ -836,16 +835,33 @@ class Strategy
     return gradient_years
   end
 
+  def duplicate?(strategies)
+    strategies.each do |strategy|
+      if strategy_hash == strategy.strategy_hash
+        puts "Not adding strategy #{short_name} (#{file_to_load}) because it is a duplicate of #{strategy.short_name} (#{strategy.file_to_load})" unless options[:quiet]
+        return true
+      end
+    end
+    return false
+  end
+
   def initialize(options:, life_expectancy:, strategy_num:, file_to_load: nil, json: nil)
     raise "Strategy must have either file_to_load or json" if file_to_load.nil? && json.nil?
     json = File.read(file_to_load) unless file_to_load.nil?
-    strategy_json = JSON.parse(json, symbolize_names: true)
+    begin
+      strategy_json = JSON.parse(json, symbolize_names: true)
+    rescue JSON::ParserError => e
+      puts e
+      puts "Error parsing json file #{file_to_load}" unless file_to_load.nil?
+      raise e
+    end
     @years = self.class.convert_years(strategy_json, options)
     @description = strategy_json[:description]
     @short_name = strategy_json[:short_name]
     @strategy_num = strategy_num
     @file_to_load = file_to_load
     @life_expectancy = life_expectancy
+    @options = options
 
     strategy_hash
   end
@@ -967,8 +983,8 @@ class YearStrategy
     year: 'Which year of retirement this is',
     remaining: 'How many years of retirement are remaining',
     allocation: 'Portfolio allocation as an array of percentages in Stocks, Bonds, Cash order',
-    additional_income: 'Total amount of additional income for this year',
-    additional_spend: 'Total amount of additional spending for this year',
+    additional_income: 'Total amount of additional income for this year, not implemented yet',
+    additional_spend: 'Total amount of additional spending for this year, not implemented yet',
     min_withdrawal: 'The minimum amount to withdrawal, as set for this year in the strategy',
     max_withdrawal: 'The maximum amount to withdrawal, as set for this year in the strategy',
     global_min_withdrawal: 'The global minimum amount to withdrawal, set in options for the entire simulation',

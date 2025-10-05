@@ -6,12 +6,11 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20250930)'
+VERSION = '0.1 (20251005)'
 puts "Version #{VERSION}"
 options = Options.new.options
 
 def load_strategies(options)
-  # historical_returns = HistoricalReturns.new(options[:historical_market_data_filename])
   life_expectancy = LifeExpectancy.new(options[:life_expectancy_data_filename])
 
   load_path = options[:strategy_path]
@@ -23,7 +22,8 @@ def load_strategies(options)
     files_to_load = Dir[load_pattern]
   end
   files_to_load.each_with_index do |file_to_load, file_idx|
-    strategies.append(load_strategy(file_to_load, options, life_expectancy, file_idx))
+    strategy = load_strategy(file_to_load, options, life_expectancy, file_idx)
+    strategies.append(strategy) unless strategy.duplicate?(strategies)
   end
   puts "Loaded #{strategies.count} strategies" unless options[:quiet]
   return strategies
