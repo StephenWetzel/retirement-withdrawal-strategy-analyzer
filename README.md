@@ -56,47 +56,47 @@ Here's an example run, showing the options used.
 
 ```
 > ruby analyzer.rb -p ./my_strategies/ --starting_wealth 1000000 --r 1 -s normal_with_wrap -a 60 -y 30 --global_min_withdrawal 35000 --global_max_withdrawal 100000 --no-cents
-Version 0.1 (20250925)
-Options: {age_at_start: 60, starting_wealth: 1000000, simulation_pattern: "normal_with_wrap", years_to_simulate: 30, strategy_path: "./my_strategies/", allocation: [80, 15, 5], cash_interest_percentage: 0.015, results_detail_level: 1, global_min_withdrawal: 35000, global_max_withdrawal: 100000, no_cents: true, historical_market_data_filename: "historical_market_data.csv", life_expectancy_data_filename: "life_expectancy_data.csv", seed: 31069, max_runs: 100}
+Version 0.1 (20250930)
+Options: {age_at_start: 60, starting_wealth: 1000000, simulation_pattern: "normal_with_wrap", years_to_simulate: 30, strategy_path: "./my_strategies/", allocation: [80, 15, 5], cash_interest_percentage: 0.015, jump_chance: 8, results_detail_level: 1, historical_market_data_filename: "historical_market_data.csv", life_expectancy_data_filename: "life_expectancy_data.csv", seed: 3439, max_runs: 100, global_min_withdrawal: 35000, global_max_withdrawal: 100000, no_cents: true}
 Loaded 17 strategies
 
 Simulating...
- 0 ed4e388c81 CAPE - CAPE Based (30) - ./my_strategies/cape_based.json 0.033 s
- 1 8484b44bf7 4% Rule Bonds - Constant Percentage (30) - ./my_strategies/constant_percentage_array_gradient.json 0.026 s
- 2 c0f57bcb84 3.5 -> 5% Rule - Constant Percentage (30) - ./my_strategies/constant_percentage_increase_percentage.json 0.024 s
- 3 7a0290e5ac 4% Rule Repeats - Constant Percentage (30) - ./my_strategies/constant_percentage_repeats.json 0.035 s
- 4 409e9fbf06 4% Rule Top Level - Constant Percentage (30) - ./my_strategies/constant_percentage_top_level.json 0.024 s
- 5 1a932129f3 Dynamic SWR - Dynamic Safe Withdrawal Rate (30) - ./my_strategies/dynamic_safe_withdrawal_rate.json 0.025 s
- 6 5033995b8f Endowment - Endowment (30) - ./my_strategies/endowment.json 0.028 s
- 7 93e781bc83 HA 1 - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1.json 0.028 s
- 8 e819bdf600 HA 1 All Stocks - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1_all_stocks.json 0.037 s
- 9 3e04c9e57e HA 1 Bonds - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1_bonds.json 0.033 s
-10 4ca8c970b0 HA 1 Stocks - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1_stocks.json 0.026 s
-11 5c853fd364 HA 2 - Hebeler Autopilot 2 (30) - ./my_strategies/hebeler_autopilot_2.json 0.036 s
-12 57267ebca4 HA 2 50% - Hebeler Autopilot 2 (30) - ./my_strategies/hebeler_autopilot_2_50.json 0.028 s
-13 3d2e8483f2 HA 2 ficalc - Hebeler Autopilot 2 (30) - ./my_strategies/hebeler_autopilot_2_ficalc.json 0.027 s
-14 ee19d6f517 95% Rule - 95% Rule (30) - ./my_strategies/ninity_five_percent_rule.json 0.025 s
-15 b6a2b95ab1 Vanguard - Vanguard Dynamic Spending (30) - ./my_strategies/vanguard_dynamic_spending.json 0.026 s
-16 eaf72fbf1a VPW - Variable Percentage Withdrawal (VPW) (30) - ./my_strategies/variable_percentage_withdrawal.json 0.039 s
+ 0 5wxavq7z CAPE - CAPE Based (30) - ./my_strategies/cape_based.json 0.028 s
+ 1 3awj285d 4% Rule Bonds - Constant Percentage (30) - ./my_strategies/constant_percentage_array_gradient.json 0.026 s
+ 2 4t4udo0y 3.5 -> 5% Rule - Constant Percentage (30) - ./my_strategies/constant_percentage_increase_percentage.json 0.024 s
+ 3 31h3f2fz 4% Rule Repeats - Constant Percentage (30) - ./my_strategies/constant_percentage_repeats.json 0.034 s
+ 4 1lzaypml 4% Rule Top Level - Constant Percentage (30) - ./my_strategies/constant_percentage_top_level.json 0.024 s
+ 5 nuefkdv9 Dynamic SWR - Dynamic Safe Withdrawal Rate (30) - ./my_strategies/dynamic_safe_withdrawal_rate.json 0.025 s
+ 6 1zymf9ed Endowment - Endowment (30) - ./my_strategies/endowment.json 0.039 s
+ 7 3opim9m7 HA 1 - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1.json 0.031 s
+ 8 5s968zh9 HA 1 All Stocks - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1_all_stocks.json 0.025 s
+ 9 1jnahf1h HA 1 Bonds - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1_bonds.json 0.026 s
+10 1ws7c0x9 HA 1 Stocks - Hebeler Autopilot 1 (30) - ./my_strategies/hebeler_autopilot_1_stocks.json 0.025 s
+11 2b0jim26 HA 2 - Hebeler Autopilot 2 (30) - ./my_strategies/hebeler_autopilot_2.json 0.052 s
+12 2672ur00 HA 2 50% - Hebeler Autopilot 2 (30) - ./my_strategies/hebeler_autopilot_2_50.json 0.027 s
+13 1iw96ke2 HA 2 ficalc - Hebeler Autopilot 2 (30) - ./my_strategies/hebeler_autopilot_2_ficalc.json 0.027 s
+14 5xmzsnw7 95% Rule - 95% Rule (30) - ./my_strategies/ninity_five_percent_rule.json 0.03 s
+15 4jvdy5pp Vanguard - Vanguard Dynamic Spending (30) - ./my_strategies/vanguard_dynamic_spending.json 0.025 s
+16 5utpu4ap VPW - Variable Percentage Withdrawal (VPW) (30) - ./my_strategies/variable_percentage_withdrawal.json 0.027 s
 
 Summary results for strategies:
- 0 ed4e388c81              CAPE - Zero runs:   0/154, Min Final:   $212,814, Median Final: $1,677,073, Max Final: $8,588,564, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $48,464
- 1 8484b44bf7     4% Rule Bonds - Zero runs:   0/154, Min Final:   $152,993, Median Final: $1,601,700, Max Final: $4,567,296, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $51,522
- 2 c0f57bcb84    3.5 -> 5% Rule - Zero runs:   0/154, Min Final:   $211,047, Median Final: $1,839,108, Max Final: $5,452,413, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $54,759
- 3 7a0290e5ac   4% Rule Repeats - Zero runs:   0/154, Min Final:   $212,814, Median Final: $1,864,702, Max Final: $5,617,469, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $55,337
- 4 409e9fbf06 4% Rule Top Level - Zero runs:   0/154, Min Final:   $181,252, Median Final: $1,809,968, Max Final: $5,277,976, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $52,853
- 5 1a932129f3       Dynamic SWR - Zero runs:   6/154, Min Final:         $0, Median Final:   $109,997, Max Final: $1,966,976, Withdrawals - Min:       $0, Max: $100,000, Median:  $74,965
- 6 5033995b8f         Endowment - Zero runs:   1/154, Min Final:         $0, Median Final: $1,375,269, Max Final: $4,353,469, Withdrawals - Min:       $0, Max: $100,000, Median:  $56,260
- 7 93e781bc83              HA 1 - Zero runs:   0/154, Min Final:   $170,191, Median Final:   $862,339, Max Final: $4,302,746, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $76,101
- 8 e819bdf600   HA 1 All Stocks - Zero runs:   0/154, Min Final:   $193,645, Median Final: $1,293,644, Max Final: $8,048,279, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $82,290
- 9 3e04c9e57e        HA 1 Bonds - Zero runs:   0/154, Min Final:   $142,581, Median Final:   $664,210, Max Final: $3,538,634, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $74,045
-10 4ca8c970b0       HA 1 Stocks - Zero runs:   0/154, Min Final:   $183,472, Median Final: $1,047,260, Max Final: $5,858,567, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $78,418
-11 5c853fd364              HA 2 - Zero runs:   1/154, Min Final:         $0, Median Final:   $561,914, Max Final: $3,599,118, Withdrawals - Min:       $0, Max: $100,000, Median:  $75,179
-12 57267ebca4          HA 2 50% - Zero runs:   1/154, Min Final:         $0, Median Final:   $492,693, Max Final: $2,988,814, Withdrawals - Min:       $0, Max: $100,000, Median:  $74,334
-13 3d2e8483f2       HA 2 ficalc - Zero runs:   0/154, Min Final:    $92,081, Median Final: $1,211,872, Max Final: $4,547,428, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $65,400
-14 ee19d6f517          95% Rule - Zero runs:   0/154, Min Final:   $166,544, Median Final: $1,675,777, Max Final: $5,175,352, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $53,542
-15 b6a2b95ab1          Vanguard - Zero runs:   0/154, Min Final:   $151,817, Median Final: $1,930,324, Max Final: $5,745,804, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $51,544
-16 eaf72fbf1a               VPW - Zero runs:   6/154, Min Final:         $0, Median Final:   $141,926, Max Final: $1,987,560, Withdrawals - Min:       $0, Max: $100,000, Median:  $75,104
+ 0 5wxavq7z              CAPE - Zero runs:   0/154, Min Final:   $212,814, Median Final: $1,677,073, Max Final: $8,588,564, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $48,464
+ 1 3awj285d     4% Rule Bonds - Zero runs:   0/154, Min Final:   $152,993, Median Final: $1,601,700, Max Final: $4,567,296, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $51,522
+ 2 4t4udo0y    3.5 -> 5% Rule - Zero runs:   0/154, Min Final:   $211,047, Median Final: $1,839,108, Max Final: $5,452,413, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $54,759
+ 3 31h3f2fz   4% Rule Repeats - Zero runs:   0/154, Min Final:   $212,814, Median Final: $1,864,702, Max Final: $5,617,469, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $55,337
+ 4 1lzaypml 4% Rule Top Level - Zero runs:   0/154, Min Final:   $181,252, Median Final: $1,809,968, Max Final: $5,277,976, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $52,853
+ 5 nuefkdv9       Dynamic SWR - Zero runs:   6/154, Min Final:         $0, Median Final:   $109,997, Max Final: $1,966,976, Withdrawals - Min:       $0, Max: $100,000, Median:  $74,965
+ 6 1zymf9ed         Endowment - Zero runs:   1/154, Min Final:         $0, Median Final: $1,375,269, Max Final: $4,353,469, Withdrawals - Min:       $0, Max: $100,000, Median:  $56,260
+ 7 3opim9m7              HA 1 - Zero runs:   0/154, Min Final:   $170,191, Median Final:   $862,339, Max Final: $4,302,746, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $76,101
+ 8 5s968zh9   HA 1 All Stocks - Zero runs:   0/154, Min Final:   $193,645, Median Final: $1,293,644, Max Final: $8,048,279, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $82,290
+ 9 1jnahf1h        HA 1 Bonds - Zero runs:   0/154, Min Final:   $142,581, Median Final:   $664,210, Max Final: $3,538,634, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $74,045
+10 1ws7c0x9       HA 1 Stocks - Zero runs:   0/154, Min Final:   $183,472, Median Final: $1,047,260, Max Final: $5,858,567, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $78,418
+11 2b0jim26              HA 2 - Zero runs:   1/154, Min Final:         $0, Median Final:   $561,914, Max Final: $3,599,118, Withdrawals - Min:       $0, Max: $100,000, Median:  $75,179
+12 2672ur00          HA 2 50% - Zero runs:   1/154, Min Final:         $0, Median Final:   $492,693, Max Final: $2,988,814, Withdrawals - Min:       $0, Max: $100,000, Median:  $74,334
+13 1iw96ke2       HA 2 ficalc - Zero runs:   0/154, Min Final:    $92,081, Median Final: $1,211,872, Max Final: $4,547,428, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $65,400
+14 5xmzsnw7          95% Rule - Zero runs:   0/154, Min Final:   $166,544, Median Final: $1,675,777, Max Final: $5,175,352, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $53,542
+15 4jvdy5pp          Vanguard - Zero runs:   0/154, Min Final:   $151,817, Median Final: $1,930,324, Max Final: $5,745,804, Withdrawals - Min:  $35,000, Max: $100,000, Median:  $51,544
+16 5utpu4ap               VPW - Zero runs:   6/154, Min Final:         $0, Median Final:   $141,926, Max Final: $1,987,560, Withdrawals - Min:       $0, Max: $100,000, Median:  $75,104
 ```
 
 Here you can see that we simulated 154 runs for each strategy, one for each of the years of historical data we have available (wrapping around to the start when we reach the end).  The options we passed in are all show at the top, although a few of the options are from a `defaults.json` file (like the allocation).  The next batch of lines shows each strategy as it's being simulated, along with an unique 10 character code representing each, and the path to that strategy file and the simulation time.  After that is the results table.  It shows that most strategies had no "Zero runs" (ie, retirement runs that ran out of money), but the "Dynamic SWR" strategy had 6.  The highest median withdrawal rate was the "HA 1 All Stocks" strategy with $82,290/year.
@@ -229,9 +229,10 @@ Properties available in all strategies
 
 ##### The strategy file
 
-TODO
+Strategies are defined in .json files.  You can define many strategies in a single folder and then simulate all of them to compare how they perform.  You can define many variations using the same base strategy but with different parameters.  For example, you could compare 3.5% vs 4% vs 4.5% withdrawal rates.
 
-A simple example
+
+A simple example of the 4% rule file.
 ```
 {
   "description": "Constant 4% withdrawals",
@@ -242,4 +243,87 @@ A simple example
     "withdrawal_percentage": 0.04
   }
 }
+```
+
+The `description` field isn't used by the program, and you can put whatever you want there.  The `short_name` is what is shown in the results.  The `default_values` section will apply to all years, unless they are overridden elsewhere.  So here we will use the `constant_percentage` strategy with a value of 4%.
+
+This file uses the gradient feature to gradually transition from one value to another.  In this case, moving from 3.5% to 5% over 40 years.
+```
+{
+  "description": "Constant 4% withdrawals",
+  "short_name": "3.5 -> 5% Rule",
+  "default_values":
+  {
+    "strategy_name": "constant_percentage",
+    "withdrawal_percentage": 0.04,
+    "allocation": [80,15,5]
+  },
+  "gradient_values":
+  [
+    {
+      "param": "withdrawal_percentage",
+      "start": 0.035,
+      "end": 0.05,
+      "number_of_years": 40,
+      "starting_year": 1
+    }
+  ]
+}
+```
+There is still a `default_values` section, with a `withdrawal_percentage` of 4% defined there, but that will only be used when there is no value from the `gradient_values` section.  Here, we will start with a withdrawal percentage of 3.5% in year 1, and then move an equal amount each year so that we end up with 5% in year 40.  After year 40, the value of 5% will repeat, it will not revert back to the default value.
+
+This allows you to define years individually.
+```
+{
+  "description": "One year of 3% withdrawals, followed by a year of 3.5% and then 4% for the rest of the retirement",
+  "short_name": "3% -> 4% Rule",
+  "years": [
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.03,
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.035,
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.04,
+    }
+  ]
+}
+```
+
+This isn't a very likely strategy, but it highlights that you can define a `years` array and within it define what to do for each year.  If you don't define enough years for your simulation it will repeat the last year forever.
+
+This is a more useful version of the above, using the `repeat_for_years` keyword
+```
+{
+  "description": "3.5% for 10 years, then 4% for 10 years, then 4.5% withdrawals",
+  "short_name": "3.5% -> 4.5% Repeats",
+  "years": [
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.035,
+      "repeat_for_years": 10
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.04,
+      "repeat_for_years": 10
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.045,
+      "repeat_for_years": 10
+    }
+  ]
+}
+```
+This is equivalent to writing this block 10 times in a row, followed by the other 2 variations 10 times each.
+```
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.035,
+    },
 ```
