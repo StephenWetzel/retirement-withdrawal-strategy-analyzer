@@ -1,0 +1,11 @@
+{
+  "description": "vanguard_dynamic_spending",
+  "short_name": "Vanguard",
+  "default_values":
+  {
+    "strategy_name": "vanguard_dynamic_spending",
+    "base_withdrawal_percentage": 0.04,
+    "max_withdrawal_decrease_percentage": 0.025,
+    "max_withdrawal_increase_percentage": 0.05
+  }
+}

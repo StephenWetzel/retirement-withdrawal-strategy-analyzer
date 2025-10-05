@@ -1,0 +1,9 @@
+{
+  "description": "Contributing 24k per year forever",
+  "short_name": "Accumulation",
+  "default_values":
+  {
+    "strategy_name": "accumulation",
+    "contribution_amount": 24000
+  }
+}

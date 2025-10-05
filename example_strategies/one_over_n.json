@@ -1,0 +1,9 @@
+{
+  "description": "1/N",
+  "short_name": "1/N",
+  "default_values":
+  {
+    "strategy_name": "one_over_n",
+    "target_end_portfolio_value": 0
+  }
+}

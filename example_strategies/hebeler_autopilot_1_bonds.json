@@ -1,0 +1,23 @@
+{
+  "description": "Hebeler Autopilot 1, transition to bonds",
+  "short_name": "HA 1 Bonds",
+  "gradient_values":
+  [
+    {
+      "param": "allocation",
+      "start": [80,15,5],
+      "end": [50,45,5],
+      "number_of_years": 40,
+      "starting_year": 1
+    }
+  ],
+  "default_values":
+  {
+    "strategy_name": "hebeler_autopilot_1",
+    "base_withdrawal_percentage": 0.04,
+    "prior_year_percent": 0.5,
+    "life_expectancy_source": "irs_590_2024",
+    "age_adder": 0,
+    "life_expectancy_adder": 0
+  }
+}

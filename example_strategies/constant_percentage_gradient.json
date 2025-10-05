@@ -1,0 +1,33 @@
+{
+  "description": "Move from 3% to 5% to 10% to 3% over several gradients",
+  "short_name": "Gradient withdrawal percentages",
+  "default_values":
+  {
+    "strategy_name": "constant_percentage",
+    "withdrawal_percentage": 0.04
+  },
+  "gradient_values":
+  [
+    {
+      "param": "withdrawal_percentage",
+      "start": 0.03,
+      "end": 0.05,
+      "number_of_years": 3,
+      "starting_year": 1
+    },
+    {
+      "param": "withdrawal_percentage",
+      "start": 0.05,
+      "end": 0.10,
+      "number_of_years": 5,
+      "starting_year": 3
+    },
+    {
+      "param": "withdrawal_percentage",
+      "start": 0.10,
+      "end": 0.03,
+      "number_of_years": 10,
+      "starting_year": 8
+    }
+  ]
+}

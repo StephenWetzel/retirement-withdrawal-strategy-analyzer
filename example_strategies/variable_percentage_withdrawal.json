@@ -1,0 +1,8 @@
+{
+  "description": "Variable Percentage (VPW)",
+  "short_name": "VPW",
+  "default_values":
+  {
+    "strategy_name": "variable_percentage_withdrawal"
+  }
+}

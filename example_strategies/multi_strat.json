@@ -1,0 +1,28 @@
+{
+  "description": "Accumulation, then percentage, then constant dollar",
+  "short_name": "Multi",
+  "years": [
+    {
+      "strategy_name": "accumulation",
+      "contribution_amount": 50000,
+      "repeat_for_years": 9
+    },
+    {
+      "strategy_name": "accumulation",
+      "contribution_amount": "same"
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.04,
+      "repeat_for_years": 9
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "contribution_amount": "same"
+    },
+    {
+      "strategy_name": "constant_dollar",
+      "amount_to_withdrawal": 50000
+    }
+  ]
+}

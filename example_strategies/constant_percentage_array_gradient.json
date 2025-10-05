@@ -1,0 +1,19 @@
+{
+  "description": "Constant 4% withdrawals, start with high stocks, transition to high bonds",
+  "short_name": "4% Rule Stocks -> Bonds",
+  "default_values":
+  {
+    "strategy_name": "constant_percentage",
+    "withdrawal_percentage": 0.04
+  },
+  "gradient_values":
+  [
+    {
+      "param": "allocation",
+      "start": [80,15,5],
+      "end": [50,45,5],
+      "number_of_years": 40,
+      "starting_year": 1
+    }
+  ]
+}

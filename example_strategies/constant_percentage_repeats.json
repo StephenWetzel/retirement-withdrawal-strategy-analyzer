@@ -1,0 +1,21 @@
+{
+  "description": "3.5% for 10 years, then 4% for 10 years, then 4.5% withdrawals",
+  "short_name": "3.5% -> 4.5% Repeats",
+  "years": [
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.035,
+      "repeat_for_years": 10
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.04,
+      "repeat_for_years": 10
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.045,
+      "repeat_for_years": 10
+    }
+  ]
+}

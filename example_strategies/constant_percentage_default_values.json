@@ -1,0 +1,9 @@
+{
+  "description": "Constant 4% withdrawals",
+  "short_name": "4% Rule",
+  "default_values":
+  {
+    "strategy_name": "constant_percentage",
+    "withdrawal_percentage": 0.04
+  }
+}

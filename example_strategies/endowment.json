@@ -1,0 +1,10 @@
+{
+  "description": "Endowment",
+  "short_name": "Endowment",
+  "default_values":
+  {
+    "strategy_name": "endowment",
+    "previous_year_weight": 0.70,
+    "portfolio_value_percentage": 0.05
+  }
+}

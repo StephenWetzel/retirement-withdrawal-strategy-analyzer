@@ -1,0 +1,20 @@
+{
+  "description": "Increase from 3.5% to 5% over 40 years",
+  "short_name": "3.5 -> 5% Rule",
+  "default_values":
+  {
+    "strategy_name": "constant_percentage",
+    "withdrawal_percentage": 0.04,
+    "allocation": [80,15,5]
+  },
+  "gradient_values":
+  [
+    {
+      "param": "withdrawal_percentage",
+      "start": 0.035,
+      "end": 0.05,
+      "number_of_years": 40,
+      "starting_year": 1
+    }
+  ]
+}

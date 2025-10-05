@@ -1,0 +1,18 @@
+{
+  "description": "One year of 3% withdrawals, followed by a year of 3.5% and then 4% for the rest of the retirement",
+  "short_name": "3% -> 4% Rule",
+  "years": [
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.03
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.035
+    },
+    {
+      "strategy_name": "constant_percentage",
+      "withdrawal_percentage": 0.04
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Sensible Withdrawals",
+  "short_name": "Sensible",
+  "default_values":
+  {
+    "strategy_name": "sensible_withdrawals",
+    "base_withdrawal_rate": 0.03,
+    "base_withdrawal_amount": 60000,
+    "extra_withdrawal_rate": 0.10,
+    "min_withdrawal": 0
+  }
+}

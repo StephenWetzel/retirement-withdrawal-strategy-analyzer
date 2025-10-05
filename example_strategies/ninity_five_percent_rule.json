@@ -1,0 +1,10 @@
+{
+  "description": "4% of portfolio of 95% of prior year, whichever is higher",
+  "short_name": "95% Rule",
+  "default_values":
+  {
+    "strategy_name": "ninity_five_percent_rule",
+    "withdrawal_percentage": 0.04,
+    "prior_year_min_percentage": 0.95
+  }
+}

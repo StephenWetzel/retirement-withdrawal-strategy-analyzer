@@ -1,0 +1,10 @@
+{
+  "description": "Dynamic SWR",
+  "short_name": "Dynamic SWR",
+  "default_values":
+  {
+    "strategy_name": "dynamic_safe_withdrawal_rate",
+    "roi_assumption": 0.06,
+    "inflation_assumption": 0.02
+  }
+}

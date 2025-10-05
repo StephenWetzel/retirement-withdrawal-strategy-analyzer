@@ -1,0 +1,14 @@
+{
+  "description": "Hebeler Autopilot 1, more stocks",
+  "short_name": "HA 1 Stocks",
+  "default_values":
+  {
+    "allocation": [90,5,5],
+    "strategy_name": "hebeler_autopilot_1",
+    "base_withdrawal_percentage": 0.04,
+    "prior_year_percent": 0.5,
+    "life_expectancy_source": "irs_590_2024",
+    "age_adder": 0,
+    "life_expectancy_adder": 0
+  }
+}

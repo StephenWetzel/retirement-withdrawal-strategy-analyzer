@@ -1,0 +1,14 @@
+{
+  "description": "Hebeler Autopilot 2",
+  "short_name": "HA 2",
+  "default_values":
+  {
+    "strategy_name": "hebeler_autopilot_2",
+    "base_withdrawal_percentage": 0.04,
+    "prior_year_percent": 0.75,
+    "assumed_annual_rate": 0.025,
+    "life_expectancy_source": "irs_590_2024",
+    "age_adder": 0,
+    "life_expectancy_adder": 0
+  }
+}
