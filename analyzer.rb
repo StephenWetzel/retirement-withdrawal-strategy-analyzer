@@ -41,7 +41,6 @@ def simulate(options)
   strategies = load_strategies(options)
   puts "\nSimulating..." unless options[:quiet]
   strategies.each do |strategy|
-    # TODO: allow min/max year used, blocklist of ignored years
     results_for_this_strategy = strategy.simulate_years(options, historical_years)
     results.add_result(strategy, results_for_this_strategy)
   end
@@ -57,9 +56,8 @@ else
   historical_years, results = simulate(options)
 end
 
-# TODO: Hold at end and ask user if they want to do anything else
-# Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
-# Show details stats for 1 strat, 1%/10% percentile (top and bottom) withdrawal, wealth
+# TODO: Save results, show details for random choices, compare algorithm performances, show results in more details for specific years/strategies, show details of a specific strategy
+# TODO: Show details stats for 1 strat, 1%/10% percentile (top and bottom) withdrawal, wealth
 
 if options[:interactive] && !options[:descriptions]
   menu = Menu.new(results, historical_years)

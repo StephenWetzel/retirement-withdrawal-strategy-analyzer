@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# require 'date'
 require 'json'
 require 'optparse'
 require 'csv'
@@ -424,7 +423,6 @@ class Results
   end
 
   def add_result(strategy, results_for_this_strategy)
-    # TODO: If multiple strategies have the same hash this will replace them, and then the displaying of results will be messed up
     strategy_results[strategy.strategy_hash] = { strategy: strategy, run_results: results_for_this_strategy }
   end
 
@@ -899,7 +897,6 @@ class Strategy
 
   def display_strategy_names
     displayed_names = ""
-    # TODO: Special code if there is only 1
     strategy_name_hashes.each_with_index do |strategy_name_hash, ii|
       if ii.zero?
         displayed_names += "#{strategy_name_hash[:strategy_name]} (#{strategy_name_hash[:years]})"
@@ -948,7 +945,7 @@ class Strategy
       end
       results_for_this_strategy.append(result)
     end
-    puts " #{(Time.now - start_dt).round(3)} s" unless options[:quiet]
+    puts " - #{(Time.now - start_dt).round(3)} s" unless options[:quiet]
     return results_for_this_strategy
   end
 
@@ -976,7 +973,6 @@ end
 
 # A generic strategy for a single year of retirement.  Subclasses for specific strategies implementations.
 class YearStrategy
-  # TODO: In each subclass document all parameters and give a way to display them in UI, loop over strategy_class_mapping
   # TODO: Say which of these are set in .json files vs derived
   @properties_descriptions = {
     age: 'Your age in this year',
@@ -1057,7 +1053,6 @@ end
 # Specific strategy implementation
 class Accumulation < YearStrategy
   @friendly_name = "Accumulation"
-  # TODO: Include description of parameters
   @class_description = "This is just contributing to your portfolio, with no withdrawals."
   @properties_descriptions = { contribution_amount: "How much to contribute this year, in dollars" }
   attr_accessor :contribution_amount
