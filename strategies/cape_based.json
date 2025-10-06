@@ -5,9 +5,7 @@
     {
       "strategy_name": "cape_based",
       "base_withdrawal_percentage": 0.01,
-      "cape_multiplier": 0.5,
-      "additional_income": 0,
-      "additional_spend": 0
+      "cape_multiplier": 0.5
     }
   ]
 }

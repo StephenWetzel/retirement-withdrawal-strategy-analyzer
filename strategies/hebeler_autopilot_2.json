@@ -9,9 +9,7 @@
       "assumed_annual_rate": 0.025,
       "life_expectancy_source": "irs_590_2024",
       "age_adder": 0,
-      "life_expectancy_adder": 0,
-      "additional_income": 0,
-      "additional_spend": 0
+      "life_expectancy_adder": 0
     }
   ]
 }

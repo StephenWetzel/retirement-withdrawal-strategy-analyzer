@@ -4,9 +4,7 @@
   "years": [
     {
       "strategy_name": "accumulation",
-      "contribution_amount": 24000,
-      "additional_income": 0,
-      "additional_spend": 0
+      "contribution_amount": 24000
     }
   ]
 }

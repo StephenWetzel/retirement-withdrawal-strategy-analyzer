@@ -5,9 +5,7 @@
     {
       "strategy_name": "ninity_five_percent_rule",
       "withdrawal_percentage": 0.04,
-      "prior_year_min_percentage": 0.95,
-      "additional_income": 0,
-      "additional_spend": 0
+      "prior_year_min_percentage": 0.95
     }
   ]
 }

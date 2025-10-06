@@ -4,9 +4,7 @@
   "years": [
     {
       "strategy_name": "constant_percentage",
-      "withdrawal_percentage": 0.04,
-      "additional_income": 0,
-      "additional_spend": 0
+      "withdrawal_percentage": 0.04
     }
   ]
 }
