@@ -762,7 +762,8 @@ class Strategy
       sensible_withdrawals: SensibleWithdrawals,
       hebeler_autopilot_1: HebelerAutopilot1,
       hebeler_autopilot_2: HebelerAutopilot2,
-      vanguard_dynamic_spending: VanguardDynamicSpending
+      vanguard_dynamic_spending: VanguardDynamicSpending,
+      simple_dynamic_percentage: SimpleDynamicPercentage
     }
   end
 
@@ -937,7 +938,7 @@ class Strategy
         }
         # {year_num: 1, year: 2008, stock_real_return: 0.07, bonds_real_return: 0.03, inflation_rate: 0.02, starting_wealth: 1000, ending_wealth: 1100, withdrawal: 250}
         # TODO: What does get_year return for year 0? it should probably be nil
-        withdrawal_amount = strategy_year.withdrawal(wealth, get_year(sim_year_index), result.years[sim_year_index - 1], simulation_year, life_expectancy)
+        withdrawal_amount = strategy_year.withdrawal(wealth, get_year(sim_year_index), result, simulation_year, life_expectancy)
         wealth.simulate_returns(simulation_year, options[:cash_interest_percentage])
         wealth.rebalance(strategy_year.allocation || options[:allocation])
         result.years[sim_year_index][:withdrawal] = Money.new(withdrawal_amount)
@@ -1067,7 +1068,7 @@ class Accumulation < YearStrategy
     @properties.merge({ contribution_amount: contribution_amount })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     return 0 if contribution_amount <= 0 # Should we allow negative amounts here?
     contributed_amount = wealth.contribute(contribution_amount)
     return contributed_amount
@@ -1091,7 +1092,7 @@ class ConstantDollar < YearStrategy
     @properties.merge({ amount_to_withdrawal: amount_to_withdrawal })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_request = amount_to_withdrawal
     return make_withdrawal(withdrawal_request, wealth)
   end
@@ -1114,7 +1115,7 @@ class ConstantPercentage < YearStrategy
     @properties.merge({ withdrawal_percentage: withdrawal_percentage })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
   end
@@ -1137,7 +1138,7 @@ class OneOverN < YearStrategy
     @properties.merge({ target_end_portfolio_value: target_end_portfolio_value })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_percentage = find_withdrawal_percentage
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -1173,7 +1174,7 @@ class VariablePercentageWithdrawal < YearStrategy
     @properties.merge({ stocks_growth_trend: stocks_growth_trend, bonds_growth_trend: bonds_growth_trend, future_value: future_value })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_percentage = find_withdrawal_percentage(wealth)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -1223,7 +1224,7 @@ class DynamicSafeWithdrawalRate < YearStrategy
     @properties.merge({ roi_assumption: roi_assumption, inflation_assumption: inflation_assumption })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_percentage = find_withdrawal_percentage
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -1260,7 +1261,7 @@ class Endowment < YearStrategy
     @properties.merge({ portfolio_value_weight: portfolio_value_weight, portfolio_value_percentage: portfolio_value_percentage, previous_year_weight: previous_year_weight })
   end
 
-  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_request = if prior_year.nil? || prior_year.withdrawn_amount.nil?
                            wealth.total.dollars * portfolio_value_percentage
                          else
@@ -1289,7 +1290,7 @@ class GuytonKlinger < YearStrategy
     @properties.merge({})
   end
 
-  def withdrawal(_wealth, _prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(_wealth, _prior_year, _results, _simulation_year, _life_expectancy)
     raise "GuytonKlinger is not implemented"
   end
 end
@@ -1312,7 +1313,7 @@ class NinityFivePercentRule < YearStrategy
     @properties.merge({ withdrawal_percentage: withdrawal_percentage, prior_year_min_percentage: prior_year_min_percentage })
   end
 
-  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, prior_year, _results, _simulation_year, _life_expectancy)
     withdrawal_request = if prior_year.nil? || prior_year.withdrawn_amount.nil?
                            wealth.total.dollars * withdrawal_percentage
                          else
@@ -1342,7 +1343,7 @@ class CapeBased < YearStrategy
     @properties.merge({ base_withdrawal_percentage: base_withdrawal_percentage, cape_multiplier: cape_multiplier })
   end
 
-  def withdrawal(wealth, _prior_year, _prior_year_result, simulation_year, _life_expectancy)
+  def withdrawal(wealth, _prior_year, _results, simulation_year, _life_expectancy)
     withdrawal_percentage = find_withdrawal_percentage(simulation_year)
     withdrawal_request = wealth.total.dollars * withdrawal_percentage
     return make_withdrawal(withdrawal_request, wealth)
@@ -1381,9 +1382,10 @@ class SensibleWithdrawals < YearStrategy
     @properties.merge({ withdrawal_percentage: withdrawal_percentage, extra_withdrawal_rate: extra_withdrawal_rate, base_withdrawal_amount: base_withdrawal_amount })
   end
 
-  def withdrawal(wealth, prior_year, prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, prior_year, results, _simulation_year, _life_expectancy)
     # TODO: Since we're referencing the prior year, do we need to adjust for inflation, or are they all already in real dollars so we don't?
-    prior_year_gains = prior_year_result[:ending_wealth].dollars - prior_year_result[:starting_wealth].dollars unless prior_year_result[:ending_wealth].nil?
+    prior_year_result = results.years[-2] # [-1] is the last year in the array (which is this year), so [-2] is the prior year.  It'll be nil for the first year, which we'll catch below.
+    prior_year_gains = prior_year_result[:ending_wealth].dollars - prior_year_result[:starting_wealth].dollars unless prior_year_result.nil? || prior_year_result[:ending_wealth].nil?
 
     if prior_year.nil? || prior_year.withdrawn_amount.nil?
       withdrawal_request = base_withdrawal_amount
@@ -1426,7 +1428,7 @@ class HebelerAutopilot1 < YearStrategy
     @properties.merge({ base_withdrawal_percentage: base_withdrawal_percentage, prior_year_percent: prior_year_percent, life_expectancy_source: life_expectancy_source, age_adder: age_adder, life_expectancy_adder: life_expectancy_adder })
   end
 
-  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year, life_expectancy)
+  def withdrawal(wealth, prior_year, _results, _simulation_year, life_expectancy)
     # 0.5 x (Last year's withdrawal amount x (1 + Inflation %) + Last year's ending balance / RMD)
 
     if prior_year.nil? || prior_year.withdrawn_amount.nil?
@@ -1473,7 +1475,7 @@ class HebelerAutopilot2 < YearStrategy
     return wealth * (assumed_annual_rate * (1 + assumed_annual_rate)**remaining_years / ((1 + assumed_annual_rate)**remaining_years - 1))
   end
 
-  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year, life_expectancy)
+  def withdrawal(wealth, prior_year, _results, _simulation_year, life_expectancy)
     life_expectancy_number = life_expectancy.for_age(age + age_adder, life_expectancy_source) + life_expectancy_adder
     if prior_year.nil? || prior_year.withdrawn_amount.nil?
       withdrawal_request = wealth.total.dollars * base_withdrawal_percentage
@@ -1506,7 +1508,7 @@ class VanguardDynamicSpending < YearStrategy
     @properties.merge({ base_withdrawal_percentage: base_withdrawal_percentage, max_withdrawal_decrease_percentage: max_withdrawal_decrease_percentage, max_withdrawal_increase_percentage: max_withdrawal_increase_percentage })
   end
 
-  def withdrawal(wealth, prior_year, _prior_year_result, _simulation_year, _life_expectancy)
+  def withdrawal(wealth, prior_year, _results, _simulation_year, _life_expectancy)
     potential_withdrawal_request = wealth.total.dollars * base_withdrawal_percentage
 
     if prior_year.nil? || prior_year.withdrawn_amount.nil?
@@ -1520,6 +1522,47 @@ class VanguardDynamicSpending < YearStrategy
     return make_withdrawal(withdrawal_request, wealth)
   end
 end
+
+# Specific strategy implementation
+class SimpleDynamicPercentage < YearStrategy
+  @friendly_name = "Simple Dynamic Percentage"
+  @class_description = "Compare portfolio to starting portfolio value and take either a high or low percentage depending on if it is below or above some multiplier of original value."
+  @properties_descriptions = {
+    low_withdrawal_percentage: 'The percentage to take when your current portfolio value does not meet the threshold',
+    high_withdrawal_percentage: 'The percentage to take when your current portfolio value does meet the threshold',
+    portfolio_threshold: 'The multiplier on your starting portfolio value to decide between the low and high percentages'
+  }
+  attr_accessor :low_withdrawal_percentage, :high_withdrawal_percentage, :portfolio_threshold
+
+  def initialize(year_hash:, year_num:, age:, years_remaining:, options:, default_values: {}, gradient_for_year: {}, prior_year: nil)
+    super
+    @low_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :low_withdrawal_percentage, default: 0.03)
+    @high_withdrawal_percentage = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :high_withdrawal_percentage, default: 0.04)
+    @portfolio_threshold = self.class.get_arg_value(year_hash: year_hash, prior_year: prior_year, default_values: default_values, gradient_for_year: gradient_for_year, arg_name: :portfolio_threshold, default: 1.0)
+  end
+
+  def properties
+    super
+    @properties.merge({ low_withdrawal_percentage: low_withdrawal_percentage, high_withdrawal_percentage: high_withdrawal_percentage, portfolio_threshold: portfolio_threshold })
+  end
+
+  def withdrawal(wealth, _prior_year, results, _simulation_year, _life_expectancy)
+    starting_portfolio_value = results.years[0][:starting_wealth].dollars
+    if wealth.total.dollars > (starting_portfolio_value * portfolio_threshold)
+      withdrawal_request = wealth.total.dollars * high_withdrawal_percentage
+    else
+      withdrawal_request = wealth.total.dollars * low_withdrawal_percentage
+    end
+    return make_withdrawal(withdrawal_request, wealth)
+  end
+end
+
+### To add a new strategy ###
+# Create a class that inherits from YearStrategy.  Look to ConstantPercentage or ConstantPercentage as a simple example.  Add a mapping in strategy_class_mapping to the string that will be used by the user.
+# Include any specific variables for that strategy in properties_descriptions, attr_accessor, then in initialize use self.class.get_arg_value if it's a value that will be configured by the user, or set it via a different way if not.
+# Do @properties.merge on any specific variables
+# def withdrawal is where you define the actual strategy
+# Implement some calculation to find withdrawal_request, and then do return make_withdrawal(withdrawal_request, wealth)
 
 # The menu used at the end of the simulation for displaying results
 class Menu

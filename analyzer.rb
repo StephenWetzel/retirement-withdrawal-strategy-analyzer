@@ -6,7 +6,7 @@ require 'csv'
 require './classes'
 using ArrayStats
 
-VERSION = '0.1 (20251005)'
+VERSION = '0.1 (20260602)'
 puts "Version #{VERSION}"
 options = Options.new.options
 
